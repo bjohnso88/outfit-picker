@@ -25,12 +25,17 @@
   </style>
 </head>
 <body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
   <nav class="site-nav">
     <a class="brand" href="index.html">Bix Johnson</a>
     <a href="index.html">Home</a>
     <a href="projects.html" aria-current="page">Projects</a>
+    <a href="resume.html">Resume</a>
+    <a href="index.html#contact">Contact</a>
   </nav>
-  <main>
+  <main id="main">
+    <p class="muted small"><a href="projects.html">← Back to projects</a></p>
     <h1>Outfit Picker</h1>
     <p class="lead">I built a version of this for my own closet, using photos of my clothes plus the weather and my calendar. This demo uses a sample closet so you can try the idea.</p>
 
@@ -69,6 +74,17 @@
       <ul class="closet" id="closet"></ul>
     </details>
   </main>
+
+  <footer class="site-footer">
+    <div class="inner">
+      <p>&copy; 2026 Bix Johnson &middot; Minneapolis / St. Paul</p>
+      <nav>
+        <a href="index.html">Home</a>
+        <a href="projects.html">Projects</a>
+        <a href="resume.html">Resume</a>
+      </nav>
+    </div>
+  </footer>
 
   <script>
     // LOGIC START
