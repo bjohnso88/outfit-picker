@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Outfit Picker · Bix Johnson</title>
+  <meta name="description" content="A demo of an outfit picker app, using a sample closet.">
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 24px 0 16px; }
+    .controls label { display: flex; flex-direction: column; gap: 6px; font-size: 0.8125rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    select { font: 1rem inherit; font-family: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px; width: 100%; }
+    button { font: 600 1rem inherit; font-family: inherit; background: var(--accent); color: var(--bg); border: 0; border-radius: 10px; padding: 12px 18px; cursor: pointer; }
+    button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .outfit { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; margin: 24px 0 12px; }
+    .piece { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+    .swatch { height: 72px; border-bottom: 1px solid var(--line); }
+    .piece .meta { padding: 8px 10px 10px; }
+    .piece .name { font-weight: 600; font-size: 0.9375rem; line-height: 1.3; }
+    .piece .type { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    #why { color: var(--muted); }
+    details { margin-top: 32px; }
+    summary { cursor: pointer; font-weight: 600; }
+    ul.closet { columns: 2 220px; padding-left: 20px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <nav class="site-nav">
+    <a class="brand" href="index.html">Bix Johnson</a>
+    <a href="index.html">Home</a>
+    <a href="projects.html" aria-current="page">Projects</a>
+  </nav>
+  <main>
+    <h1>Outfit Picker</h1>
+    <p class="lead">I built a version of this for my own closet, using photos of my clothes plus the weather and my calendar. This demo uses a sample closet so you can try the idea.</p>
+
+    <div class="controls">
+      <label>Temperature
+        <select id="temp">
+          <option value="1">Hot · 80°F and up</option>
+          <option value="2">Warm · 65–79°F</option>
+          <option value="3" selected>Mild · 50–64°F</option>
+          <option value="4">Cool · 32–49°F</option>
+          <option value="5">Cold · below 32°F</option>
+        </select>
+      </label>
+      <label>Conditions
+        <select id="rain">
+          <option value="dry" selected>Dry</option>
+          <option value="rain">Rain or snow</option>
+        </select>
+      </label>
+      <label>Plans
+        <select id="dress">
+          <option value="1">Lounging</option>
+          <option value="2" selected>Casual</option>
+          <option value="3">Smart casual</option>
+          <option value="4">Business</option>
+        </select>
+      </label>
+    </div>
+    <button id="pick">Pick an outfit</button>
+
+    <div class="outfit" id="outfit" aria-live="polite"></div>
+    <p id="why"></p>
+
+    <details>
+      <summary>See the sample closet</summary>
+      <ul class="closet" id="closet"></ul>
+    </details>
+  </main>
+
+  <script>
+    // LOGIC START
+    const CLOSET = [
+      { id: 1,  name: "White tee",            type: "top",       color: "#f4f3ee", warmth: 1, dress: 2 },
+      { id: 2,  name: "Black tee",            type: "top",       color: "#1c1c1c", warmth: 1, dress: 2 },
+      { id: 3,  name: "Light blue linen shirt", type: "top",     color: "#a9c6df", warmth: 1, dress: 3 },
+      { id: 4,  name: "White oxford shirt",   type: "top",       color: "#fbfbf8", warmth: 2, dress: 4 },
+      { id: 5,  name: "Grey crewneck",        type: "top",       color: "#9b9ca1", warmth: 3, dress: 2 },
+      { id: 6,  name: "Navy knit sweater",    type: "top",       color: "#25365a", warmth: 4, dress: 3 },
+      { id: 7,  name: "Cream turtleneck",     type: "top",       color: "#e8dfc9", warmth: 4, dress: 3 },
+      { id: 8,  name: "Gym shorts",           type: "bottom",    color: "#3a3d45", warmth: 1, dress: 1 },
+      { id: 9,  name: "Khaki shorts",         type: "bottom",    color: "#c4ad86", warmth: 1, dress: 2 },
+      { id: 10, name: "Light chinos",         type: "bottom",    color: "#cdbf9d", warmth: 2, dress: 3 },
+      { id: 11, name: "Dark jeans",           type: "bottom",    color: "#232b3d", warmth: 3, dress: 2 },
+      { id: 12, name: "Black trousers",       type: "bottom",    color: "#1a1a1c", warmth: 3, dress: 4 },
+      { id: 13, name: "Corduroy pants",       type: "bottom",    color: "#6b4a34", warmth: 4, dress: 3 },
+      { id: 14, name: "Flannel shirt",        type: "layer",     color: "#8a3b34", warmth: 3, dress: 2 },
+      { id: 15, name: "Zip hoodie",           type: "layer",     color: "#4a4e57", warmth: 3, dress: 1 },
+      { id: 16, name: "Olive overshirt",      type: "layer",     color: "#6c7050", warmth: 3, dress: 2 },
+      { id: 17, name: "Rain shell",           type: "outerwear", color: "#e0b43a", warmth: 3, dress: 2, rain: true },
+      { id: 18, name: "Denim jacket",         type: "outerwear", color: "#4f6a8e", warmth: 3, dress: 2 },
+      { id: 19, name: "Wool overcoat",        type: "outerwear", color: "#3b3631", warmth: 4, dress: 4 },
+      { id: 20, name: "Puffer jacket",        type: "outerwear", color: "#2b3a33", warmth: 5, dress: 2, rain: true },
+      { id: 21, name: "Sandals",              type: "shoes",     color: "#8a6a4c", warmth: 1, dress: 1 },
+      { id: 22, name: "White sneakers",       type: "shoes",     color: "#f1f1ee", warmth: 2, dress: 2 },
+      { id: 23, name: "Leather derbies",      type: "shoes",     color: "#4a2e20", warmth: 3, dress: 4 },
+      { id: 24, name: "Waterproof boots",     type: "shoes",     color: "#5a4636", warmth: 4, dress: 3, rain: true }
+    ];
+
+    function score(item, temp, dress, wet) {
+      let s = Math.abs(item.warmth - temp) * 2 + Math.abs(item.dress - dress);
+      if (wet && item.rain) s -= 3;
+      if (wet && !item.rain && item.type === "shoes") s += 2;
+      return s;
+    }
+
+    function chooseOne(type, temp, dress, wet, rng) {
+      const pool = CLOSET.filter(i => i.type === type);
+      if (!pool.length) return null;
+      const scored = pool.map(i => ({ i, s: score(i, temp, dress, wet) }));
+      const best = Math.min(...scored.map(x => x.s));
+      const close = scored.filter(x => x.s <= best + 1);
+      return close[Math.floor(rng() * close.length)].i;
+    }
+
+    function pickOutfit(temp, dress, wet, rng = Math.random) {
+      const outfit = [];
+      outfit.push(chooseOne("top", temp, dress, wet, rng));
+      outfit.push(chooseOne("bottom", temp, dress, wet, rng));
+      if (temp >= 3 && dress <= 3) outfit.push(chooseOne("layer", temp, dress, wet, rng));
+      if (temp >= 4 || wet) {
+        const coat = CLOSET.filter(i => i.type === "outerwear" && (!wet || i.rain));
+        const scored = coat.map(i => ({ i, s: Math.abs(i.warmth - temp) * 2 + Math.abs(i.dress - dress) }));
+        const best = Math.min(...scored.map(x => x.s));
+        const close = scored.filter(x => x.s <= best + 1);
+        outfit.push(close[Math.floor(rng() * close.length)].i);
+      }
+      outfit.push(chooseOne("shoes", temp, dress, wet, rng));
+      return outfit.filter(Boolean);
+    }
+
+    function explain(temp, dress, wet, outfit) {
+      const temps = { 1: "hot", 2: "warm", 3: "mild", 4: "cool", 5: "cold" };
+      const plans = { 1: "lounging plans", 2: "casual plans", 3: "smart-casual plans", 4: "business plans" };
+      let t = `For a ${temps[temp]} day with ${plans[dress]}`;
+      if (wet) t += ", with rain or snow in the forecast";
+      t += `, this puts ${outfit.length} pieces together`;
+      if (outfit.some(i => i.type === "layer")) t += " with a layer you can take off";
+      if (outfit.some(i => i.type === "outerwear")) t += wet ? " and a weatherproof outer layer" : " and a warm outer layer";
+      return t + ".";
+    }
+    // LOGIC END
+
+    const $ = id => document.getElementById(id);
+
+    function render(outfit, why) {
+      $("outfit").innerHTML = outfit.map(i =>
+        `<div class="piece"><div class="swatch" style="background:${i.color}"></div>` +
+        `<div class="meta"><div class="name">${i.name}</div><div class="type">${i.type}</div></div></div>`
+      ).join("");
+      $("why").textContent = why;
+    }
+
+    function run() {
+      const temp = +$("temp").value, dress = +$("dress").value, wet = $("rain").value === "rain";
+      const outfit = pickOutfit(temp, dress, wet);
+      render(outfit, explain(temp, dress, wet, outfit));
+    }
+
+    $("pick").addEventListener("click", run);
+    $("closet").innerHTML = CLOSET.map(i => `<li>${i.name}</li>`).join("");
+    run();
+  </script>
+</body>
+</html>
