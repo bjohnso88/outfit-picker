@@ -3,10 +3,38 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Outfit Picker · Bix Johnson</title>
-  <meta name="description" content="A demo of an outfit picker app, using a sample closet.">
-  <link rel="stylesheet" href="styles.css">
+  <title>Outfit Picker</title>
+  <meta name="description" content="Pick today's weather and plans and get an outfit from a sample closet.">
   <style>
+    :root {
+      --bg: #fafaf7; --surface: #ffffff; --text: #1d1d1b; --muted: #6b6b66;
+      --accent: #2f5d50; --line: #e3e2da; --measure: 760px; color-scheme: light;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #161614; --surface: #1f1f1c; --text: #f1f0ea; --muted: #a3a29b;
+        --accent: #8fc4b3; --line: #34342f; color-scheme: dark;
+      }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.65;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased; }
+    a { color: var(--accent); text-underline-offset: 2px; }
+    .skip-link { position: absolute; left: -9999px; top: 8px; background: var(--surface); color: var(--text);
+      padding: 10px 14px; border: 1px solid var(--line); border-radius: 8px; z-index: 10; }
+    .skip-link:focus { left: 16px; }
+    .app-header, main, .app-footer { max-width: var(--measure); margin: 0 auto; padding-left: 24px; padding-right: 24px; }
+    .app-header { padding-top: 20px; display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; }
+    .app-header .name { font-weight: 700; letter-spacing: -0.01em; margin-right: auto; }
+    .app-header a { color: var(--muted); text-decoration: none; }
+    .app-header a:hover { color: var(--text); }
+    main { padding-top: 36px; padding-bottom: 56px; }
+    h1 { font-size: clamp(2.25rem, 7vw, 3.5rem); letter-spacing: -0.025em; line-height: 1.08; margin: 0 0 10px; }
+    p { font-size: 1.0625rem; margin: 0 0 16px; }
+    .lead { font-size: 1.1875rem; }
+    .app-footer { border-top: 1px solid var(--line); padding-top: 24px; padding-bottom: 48px; color: var(--muted); font-size: 0.9375rem; }
+    .app-footer p { font-size: inherit; margin: 0; }
     .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 24px 0 16px; }
     .controls label { display: flex; flex-direction: column; gap: 6px; font-size: 0.8125rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
     select { font: 1rem inherit; font-family: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px; width: 100%; }
@@ -27,15 +55,11 @@
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
 
-  <nav class="site-nav">
-    <a class="brand" href="index.html">Bix Johnson</a>
-    <a href="index.html">Home</a>
-    <a href="projects.html" aria-current="page">Projects</a>
-    <a href="resume.html">Resume</a>
-    <a href="index.html#contact">Contact</a>
-  </nav>
+  <header class="app-header">
+    <span class="name">Outfit Picker</span>
+    <a href="https://bixjohnson.com">Made by Bix Johnson</a>
+  </header>
   <main id="main">
-    <p class="muted small"><a href="projects.html">← Back to projects</a></p>
     <h1>Outfit Picker</h1>
     <p class="lead">I built a version of this for my own closet, using photos of my clothes plus the weather and my calendar. This demo uses a sample closet so you can try the idea.</p>
 
@@ -75,15 +99,8 @@
     </details>
   </main>
 
-  <footer class="site-footer">
-    <div class="inner">
-      <p>&copy; 2026 Bix Johnson &middot; Minneapolis / St. Paul</p>
-      <nav>
-        <a href="index.html">Home</a>
-        <a href="projects.html">Projects</a>
-        <a href="resume.html">Resume</a>
-      </nav>
-    </div>
+  <footer class="app-footer">
+    <p>Built by <a href="https://bixjohnson.com">Bix Johnson</a> · Minneapolis / St. Paul · <a href="https://bixjohnson.com/projects.html">More projects</a></p>
   </footer>
 
   <script>

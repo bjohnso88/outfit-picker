@@ -3,22 +3,26 @@
 A small web app that picks an outfit for the day from your weather and plans.
 This repo holds the public demo version, which uses a sample closet (no personal data).
 
-The demo is shown on the Projects page of [bixjohnson.com](https://bixjohnson.com).
+- Live app: https://outfitpicker.bixjohnson.com
+- Project write-up: on the Projects page of [bixjohnson.com](https://bixjohnson.com)
 
 ## Files
 
 | File | What it is |
 | --- | --- |
-| `outfit-picker.html` | The app: page, styles specific to it, and the JavaScript that picks outfits |
-| `styles.css` | A copy of the website's shared stylesheet, so the page looks right when opened on its own |
+| `index.html` | The whole app: page, styles, and the JavaScript that picks outfits |
+| `wrangler.jsonc` | Cloudflare settings: serve this folder as a static site |
+| `.assetsignore` | Files Cloudflare should not publish (config, README, git) |
 
-## Try it locally
+## Making changes
 
-Double-click `outfit-picker.html` to open it in your browser. The nav links
-(Home, Projects, Resume) point at website pages that live in the
-`bixjohnson` repo, so they won't work when opened from here.
+Edit `index.html` and push to `main`. Cloudflare rebuilds and publishes the
+app automatically within a minute or two.
+
+To try it locally first, double-click `index.html` to open it in your browser.
 
 ## History
 
-This file used to live in the `bixjohnson` website repo. Its earlier commits
-were carried over, so `git log outfit-picker.html` shows the full history.
+This app used to live in the `bixjohnson` website repo as `outfit-picker.html`.
+Its earlier commits were carried over, so `git log --follow index.html` shows
+the full history.
