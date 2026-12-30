@@ -19,7 +19,8 @@ describe("login", () => {
     const routes: [string, string][] = [
       ["GET", "/api/items"], ["POST", "/api/items"], ["PUT", `/api/items/${item.id}`], ["DELETE", `/api/items/${item.id}`], ["POST", "/api/items/washed"],
       ["GET", "/api/wears"], ["POST", "/api/wears"], ["DELETE", "/api/wears/1"], ["GET", "/api/settings"], ["PUT", "/api/settings"],
-      ["GET", `/api/photos/${item.photo_key}`], ["POST", "/api/logout"], ["GET", "/api/today"], ["POST", "/api/today/pick"], ["POST", "/api/today/choose"], ["POST", "/api/today/swap"], ["POST", "/api/today/lock"], ["POST", "/api/today/wore"],
+      ["GET", `/api/photos/${item.photo_key}`], ["POST", "/api/logout"], ["GET", "/api/today"], ["POST", "/api/today/pick"], ["POST", "/api/today/command"], ["GET", "/api/mirrors"], ["POST", "/api/mirrors"], ["DELETE", "/api/mirrors/0123456789abcdef"],
+      ["GET", "/api/mirror/live"], ["POST", "/api/mirror/hello"], ["GET", `/api/mirror/photos/${item.photo_key}`],
       ["POST", "/api/today/events"], ["DELETE", "/api/today/events/1"], ["GET", "/api/settings/places?q=x"], ["POST", "/api/settings/push"], ["POST", "/api/settings/push/test"], ["GET", "/api/anything-else"],
     ];
     for (const [method, path] of routes) {

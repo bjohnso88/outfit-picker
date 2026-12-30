@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { Command } from "../shared/commands";
 import { COLORS, FITS, PATTERNS, TYPES } from "../shared/items";
 
 /** Same shape for AI suggestions, minus the wash box, which is the owner's call. */
@@ -48,3 +49,15 @@ export const subSchema = z.object({
 
 /** AI may only point at outfits by number, so it can't add clothes. */
 export const rankingSchema = z.object({ ranked: z.array(z.object({ outfit: z.number().int(), reason: z.string() })) });
+
+export const commandSchema = z.discriminatedUnion("do", [
+  z.object({ do: z.literal("next") }),
+  z.object({ do: z.literal("choose"), index: z.number().int().min(0) }),
+  z.object({ do: z.literal("lock"), item_id: z.number().int() }),
+  z.object({ do: z.literal("swap"), item_id: z.number().int() }),
+  z.object({ do: z.literal("wore") }),
+  z.object({ do: z.literal("screen"), on: z.boolean() }),
+]) satisfies z.ZodType<Command>;
+
+/** Six digits, however they were typed: "123 456" is fine. */
+export const codeSchema = z.string().transform((s) => s.replace(/\D/g, "")).pipe(z.string().length(6));

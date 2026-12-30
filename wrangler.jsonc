@@ -21,6 +21,10 @@
     { "binding": "PHOTOS", "bucket_name": "outfit-picker-photos" }
   ],
 
+  // Keeps a live connection to the mirror.
+  "durable_objects": { "bindings": [{ "name": "MIRROR", "class_name": "Mirror" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Mirror"] }],
+
   // Checks every 15 minutes whether it's time for the morning notification.
   "triggers": { "crons": ["*/15 * * * *"] },
 

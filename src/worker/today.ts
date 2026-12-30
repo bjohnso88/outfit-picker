@@ -1,5 +1,6 @@
 // The daily pick: gathers weather, plans and laundry, lets the rules build outfits, then asks AI to rank them.
 import type { z } from "zod";
+import type { Command } from "../shared/commands";
 import { FORMALITY, type Item } from "../shared/items";
 import type { DayEvent, Option, Pick, Today } from "../shared/picks";
 import { buildOutfits, contextFor, explain, formalityFor, outfitKey, swapsFor, type PickContext } from "../shared/rules";
@@ -8,7 +9,7 @@ import { sendToAll } from "./push";
 import { allItems } from "./routes/items";
 import { logWear } from "./routes/wears";
 import type { pickSchema } from "./schema";
-import { getSettings, localNow } from "./settings";
+import { getSettings, localNow, setSetting } from "./settings";
 import { getWeather } from "./weather";
 
 /** A problem to show the person as is. */
@@ -85,6 +86,23 @@ export async function makePick(env: Env, input: z.output<typeof pickSchema>): Pr
   return { ...today, pick: { ...pick, worn: false } };
 }
 
+/** The one way to change the current outfit, whether a tap, a voice or a gesture asked for it. */
+export async function runCommand(env: Env, command: Command): Promise<Today> {
+  switch (command.do) {
+    case "next": {
+      const { pick } = await getToday(env);
+      return pick?.options.length && !pick.worn ? choose(env, "next") : makePick(env, { locked: [], fresh: false });
+    }
+    case "choose": return choose(env, command.index);
+    case "lock": return toggleLock(env, command.item_id);
+    case "swap": return swap(env, command.item_id);
+    case "wore": return wore(env);
+    case "screen":
+      await setSetting(env.DB, "mirror_on", command.on ? "1" : "0").run();
+      return getToday(env);
+  }
+}
+
 /** Loads the current outfit, or explains why there isn't one to change. */
 async function current(env: Env) {
   const loaded = await load(env);
@@ -93,7 +111,7 @@ async function current(env: Env) {
   return { ...loaded, pick };
 }
 
-export async function choose(env: Env, index: number | "next"): Promise<Today> {
+async function choose(env: Env, index: number | "next"): Promise<Today> {
   const { today, pick } = await current(env);
   const to = index === "next" ? (pick.index + 1) % pick.options.length : index;
   if (!pick.options[to]) throw new PickError("That outfit isn't on the list anymore.");
@@ -104,7 +122,7 @@ export async function choose(env: Env, index: number | "next"): Promise<Today> {
 }
 
 /** Locks or unlocks a piece of the current outfit. */
-export async function toggleLock(env: Env, itemId: number): Promise<Today> {
+async function toggleLock(env: Env, itemId: number): Promise<Today> {
   const { today, pick } = await current(env);
   if (pick.locked.includes(itemId)) pick.locked = pick.locked.filter((id) => id !== itemId);
   else if (pick.options[pick.index].item_ids.includes(itemId)) pick.locked = [...pick.locked, itemId];
@@ -113,7 +131,7 @@ export async function toggleLock(env: Env, itemId: number): Promise<Today> {
   return today;
 }
 
-export async function swap(env: Env, itemId: number): Promise<Today> {
+async function swap(env: Env, itemId: number): Promise<Today> {
   const { items, today, pick } = await current(env);
   const option = pick.options[pick.index];
   const outfit = option.item_ids.map((id) => items.find((i) => i.id === id)!);
@@ -136,7 +154,7 @@ export async function swap(env: Env, itemId: number): Promise<Today> {
   return today;
 }
 
-export async function wore(env: Env): Promise<Today> {
+async function wore(env: Env): Promise<Today> {
   const { today, pick } = await current(env);
   // Claiming it first means a double tap can't log the outfit twice.
   const claimed = await env.DB.prepare("UPDATE picks SET worn = 1, json = ? WHERE day = ? AND worn = 0").bind(JSON.stringify({ ...pick, worn: undefined }), today.day).run();
@@ -149,6 +167,16 @@ export async function wore(env: Env): Promise<Today> {
     }
   }
   return { ...today, pick: { ...pick, worn: true } };
+}
+
+const MORNING = "05:00";
+
+/** So a mirror isn't blank in the morning: makes the day's first pick once anyone could be up to see it. */
+export async function pickForMirror(env: Env): Promise<void> {
+  const paired = await env.DB.prepare("SELECT 1 FROM sessions WHERE scope = 'mirror' AND expires_at > ?").bind(Date.now()).first();
+  if (!paired || localNow((await getSettings(env.DB)).tz).time < MORNING) return;
+  const { pick, weather } = await getToday(env);
+  if (!pick && weather) await makePick(env, { locked: [], fresh: false });
 }
 
 /** Runs every 15 minutes. Sends once a day, at or up to 2 hours after the chosen time. */
