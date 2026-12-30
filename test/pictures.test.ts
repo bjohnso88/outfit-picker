@@ -77,6 +77,13 @@ describe("store-style pictures", () => {
     expect(objects.map((o) => o.key).filter((k) => k.endsWith(".png"))).toEqual([now.store_key]);
   });
 
+  it("never runs just because a photo was added", async () => {
+    const gemini = vi.fn(() => reply());
+    net(gemini);
+    await addItem();
+    expect(gemini).not.toHaveBeenCalled();
+  });
+
   it("only accepts this item's own pictures", async () => {
     const other = await addItem();
     for (const key of [other.photo_key, "nope", null, 5]) expect((await choose(key)).status).toBe(400);
