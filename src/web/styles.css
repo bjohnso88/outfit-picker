@@ -88,3 +88,10 @@ input, select, textarea { width: 100%; min-height: 44px; padding: 8px 12px; font
 .add-event { grid-template-columns: 1fr auto; align-items: end; margin-bottom: 18px; }
 .add-event button { grid-column: 1 / -1; }
 .toast { position: sticky; top: env(safe-area-inset-top); background: var(--bg); z-index: 1; }
+
+.locks { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; }
+.locks button { padding: 0 0 8px; overflow: hidden; font-size: .875rem; }
+.locks img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; margin-bottom: 8px; }
+.locks button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+.remote { display: grid; gap: 10px; margin: 16px 0; }
+.remote button { min-height: 56px; }

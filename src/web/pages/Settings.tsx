@@ -84,6 +84,9 @@ export function Settings({ onSignOut }: { onSignOut: () => void }) {
         </>
       ) : <p className="muted">Not set up on the server yet.</p>}
 
+      <h2>Mirror</h2>
+      <a className="button" href="#/mirror">Pair or control the mirror</a>
+
       <h2>AI spending</h2>
       <p>{s.ai_spent_cents > 0 && s.ai_spent_cents < 1 ? "Less than $0.01" : `$${(s.ai_spent_cents / 100).toFixed(2)}`} used this month.</p>
       <form onSubmit={(e) => { e.preventDefault(); void save("AI limit saved.", { ai_cap_cents: Math.round(Number(cap) * 100) }, {}); }}>

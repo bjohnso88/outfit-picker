@@ -52,12 +52,12 @@ export function Today({ items, reload }: { items: Item[]; reload: () => Promise<
     if (await run("Saving…", () => api.addEvent(title, start || null))) { setTitle(""); setStart(""); }
   }
   async function wore() {
-    if (await run("Logging…", api.woreToday)) await reload();
+    if (await run("Logging…", () => api.command({ do: "wore" }))) await reload();
   }
 
   return (
     <>
-      <h1>Today</h1>
+      <header className="row"><h1>Today</h1><a href="#/mirror">Mirror</a></header>
       {weather
         ? <p className="weather"><strong>{weather.now}°</strong> {weather.summary} <span className="muted">High {weather.high}°, low {weather.low}°{weather.wet ? ", wet at times" : ""}</span></p>
         : (
@@ -103,8 +103,8 @@ export function Today({ items, reload }: { items: Item[]; reload: () => Promise<
                       <span className="muted">{i.type}</span>
                       {!pick.worn && (
                         <div className="piece">
-                          <button aria-pressed={locked} aria-label={`${locked ? "Unlock" : "Lock"} ${i.name}`} disabled={!!busy} onClick={() => run("Saving…", () => api.lock(i.id))}>{locked ? "Locked" : "Lock"}</button>
-                          <button aria-label={`Swap ${i.name}`} disabled={!!busy || locked} onClick={() => run("Swapping…", () => api.swap(i.id))}>Swap</button>
+                          <button aria-pressed={locked} aria-label={`${locked ? "Unlock" : "Lock"} ${i.name}`} disabled={!!busy} onClick={() => run("Saving…", () => api.command({ do: "lock", item_id: i.id }))}>{locked ? "Locked" : "Lock"}</button>
+                          <button aria-label={`Swap ${i.name}`} disabled={!!busy || locked} onClick={() => run("Swapping…", () => api.command({ do: "swap", item_id: i.id }))}>Swap</button>
                         </div>
                       )}
                     </div>
@@ -121,7 +121,7 @@ export function Today({ items, reload }: { items: Item[]; reload: () => Promise<
                 )}
             </article>
           ) : !pick.worn && (
-            <button key={n} className="other" disabled={!!busy} onClick={() => run("Switching…", () => api.choose(n))}>
+            <button key={n} className="other" disabled={!!busy} onClick={() => run("Switching…", () => api.command({ do: "choose", index: n }))}>
               <span className="thumbs">{o.item_ids.map((id) => byId.get(id)).filter((i) => i !== undefined).map((i) => <img key={i.id} src={photoUrl(i)} alt={i.name} />)}</span>
               <span>{o.reason}</span>
             </button>

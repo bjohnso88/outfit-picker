@@ -1,3 +1,4 @@
+import type { Command, Mirrors } from "../shared/commands";
 import type { Item, ItemFields, Settings, Wear } from "../shared/items";
 import type { Place, Today } from "../shared/picks";
 
@@ -48,10 +49,10 @@ export const api = {
   testPush: () => request<{ sent: number }>("/settings/push/test", "POST"),
   today: () => request<Today>(`/today?tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`),
   pick: (input: PickInput) => request<Today>("/today/pick", "POST", input),
-  choose: (index: number) => request<Today>("/today/choose", "POST", { index }),
-  lock: (item_id: number) => request<Today>("/today/lock", "POST", { item_id }),
-  swap: (item_id: number) => request<Today>("/today/swap", "POST", { item_id }),
-  woreToday: () => request<Today>("/today/wore", "POST"),
+  command: (command: Command) => request<Today>("/today/command", "POST", command),
+  mirrors: () => request<Mirrors>("/mirrors"),
+  pairMirror: (code: string) => request<void>("/mirrors", "POST", { code }),
+  removeMirror: (id: string) => request<void>(`/mirrors/${id}`, "DELETE"),
   addEvent: (title: string, start: string | null) => request<Today>("/today/events", "POST", { title, start }),
   removeEvent: (id: number) => request<Today>(`/today/events/${id}`, "DELETE"),
 };

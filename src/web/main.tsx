@@ -1,4 +1,4 @@
-import { StrictMode, useCallback, useEffect, useState } from "react";
+import { lazy, StrictMode, useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { Item } from "../shared/items";
 import { api, ApiError } from "./api";
@@ -6,6 +6,7 @@ import { Add } from "./pages/Add";
 import { Closet } from "./pages/Closet";
 import { ItemEdit } from "./pages/ItemEdit";
 import { Login } from "./pages/Login";
+import { Remote } from "./pages/Remote";
 import { Settings } from "./pages/Settings";
 import { Today } from "./pages/Today";
 import { Worn } from "./pages/Worn";
@@ -58,6 +59,7 @@ function App() {
           : path === "/add" ? <Add drafts={drafts} reload={reload} />
           : path === "/worn" ? <Worn items={items} />
           : path === "/settings" ? <Settings onSignOut={() => setSignedOut(true)} />
+          : path === "/mirror" ? <Remote items={items} reload={reload} />
           : path === "/closet" ? <Closet items={items.filter((i) => !i.draft)} drafts={drafts.length} reload={reload} />
           : <Today items={items} reload={reload} />}
       </main>
@@ -72,4 +74,8 @@ function App() {
   );
 }
 
-createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>);
+// The mirror is its own screen with its own token, so it never loads the app or asks for the login key.
+const Mirror = lazy(() => import("./mirror/Mirror").then((m) => ({ default: m.Mirror })));
+const isMirror = /^\/mirror\/?$/.test(location.pathname);
+
+createRoot(document.getElementById("root")!).render(<StrictMode>{isMirror ? <Mirror /> : <App />}</StrictMode>);
