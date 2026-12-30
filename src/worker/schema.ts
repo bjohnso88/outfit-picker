@@ -33,6 +33,8 @@ export const settingsSchema = z.object({
 export const pickSchema = z.object({
   locked: z.array(z.number().int().positive()).max(10).default([]),
   formality: z.number().int().min(1).max(5).nullish(),
+  /** Skip outfits already shown today. */
+  fresh: z.boolean().default(false),
   /** Set by hand when there's no forecast. */
   weather: z.object({ temp: z.number().min(-60).max(130), wet: z.boolean() }).nullish(),
 });

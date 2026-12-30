@@ -38,6 +38,14 @@ describe("complete outfits", () => {
   });
 });
 
+it("still varies the clothes when one combination scores far better than the rest", () => {
+  const [good, worn] = [item("top"), item("top")];
+  const all = [good, worn, item("bottom"), item("shoes"), item("shoes"), item("shoes")];
+  const { outfits } = buildOutfits(all, ctx({ lastWorn: { [worn.id]: "2026-06-14" } }));
+  expect(outfits[0]).toContain(good);
+  expect(outfits[1]).toContain(worn);
+});
+
 describe("dirty items and drafts", () => {
   it("are never picked, even when they'd be the best choice", () => {
     const c = closet();
@@ -222,5 +230,5 @@ it("handles a big closet", () => {
 });
 
 it("explains an outfit in one line", () => {
-  expect(explain([item("top")], ctx())).toBe("Casual and right for a mild day, with nothing you wore this past week.");
+  expect(explain([item("top", { name: "Navy polo" }), item("bottom", { name: "Chinos" }), item("shoes", { name: "Loafers" })], ctx())).toBe("Navy polo, Chinos and Loafers: casual and right for a mild day, with nothing you wore this past week.");
 });

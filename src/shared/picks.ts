@@ -34,6 +34,8 @@ export interface Pick {
   formality: number;
   /** Pieces already swapped away, so tapping Swap again keeps moving. */
   swapped: number[];
+  /** Outfits already shown, so asking for new ones gives new ones. */
+  seen: string[];
 }
 
 export interface Today {

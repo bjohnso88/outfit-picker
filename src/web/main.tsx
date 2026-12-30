@@ -7,6 +7,7 @@ import { Closet } from "./pages/Closet";
 import { ItemEdit } from "./pages/ItemEdit";
 import { Login } from "./pages/Login";
 import { Settings } from "./pages/Settings";
+import { Today } from "./pages/Today";
 import { Worn } from "./pages/Worn";
 import "./styles.css";
 
@@ -46,7 +47,7 @@ function App() {
   const drafts = items.filter((i) => i.draft);
   const id = Number(/^\/item\/(\d+)$/.exec(path)?.[1]);
   const editing = items.find((i) => i.id === id);
-  const tab = editing ? (editing.draft ? "/add" : "/") : path;
+  const tab = editing ? (editing.draft ? "/add" : "/closet") : path;
 
   const link = (to: string, label: string) => <a href={`#${to}`} aria-current={tab === to ? "page" : undefined}>{label}</a>;
   return (
@@ -57,10 +58,12 @@ function App() {
           : path === "/add" ? <Add drafts={drafts} reload={reload} />
           : path === "/worn" ? <Worn items={items} />
           : path === "/settings" ? <Settings onSignOut={() => setSignedOut(true)} />
-          : <Closet items={items.filter((i) => !i.draft)} drafts={drafts.length} reload={reload} />}
+          : path === "/closet" ? <Closet items={items.filter((i) => !i.draft)} drafts={drafts.length} reload={reload} />
+          : <Today items={items} reload={reload} />}
       </main>
       <nav className="tabs" aria-label="Main">
-        {link("/", "Closet")}
+        {link("/", "Today")}
+        {link("/closet", "Closet")}
         {link("/add", drafts.length ? `Add (${drafts.length})` : "Add")}
         {link("/worn", "Worn")}
         {link("/settings", "Settings")}

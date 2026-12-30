@@ -132,8 +132,14 @@ export function contextFor(locked: Item[], ctx: PickContext): PickContext {
 
 const sorted = (outfit: Item[]) => [...outfit].sort((a, b) => ORDER.indexOf(a.type!) - ORDER.indexOf(b.type!));
 
-/** Complete outfits, best and most different first. Locked items are in every one, whatever the rules say about them. */
-export function buildOutfits(items: Item[], context: PickContext, lockedIds: number[] = [], limit = 6): BuildResult {
+/** Identifies an outfit whatever order its pieces are in. Socks don't make it a different outfit. */
+export const outfitKey = (outfit: Item[]) => outfit.filter((i) => i.type !== "socks").map((i) => i.id).sort((a, b) => a - b).join();
+
+/**
+ * Complete outfits, best and most different first. Locked items are in every one, whatever the rules say about them.
+ * Outfits in `seen` are left out until there's nothing new left to show.
+ */
+export function buildOutfits(items: Item[], context: PickContext, lockedIds: number[] = [], seen: string[] = [], limit = 6): BuildResult {
   const locked = items.filter((i) => lockedIds.includes(i.id));
   const ctx = contextFor(locked, context);
   const t = warmthFor(ctx.temp);
@@ -192,15 +198,21 @@ export function buildOutfits(items: Item[], context: PickContext, lockedIds: num
   if (!found.length) found = search(slots, 20);
   if (!found.length) return { outfits: [], missing: ["Your clean clothes that suit today clash in color or pattern. A plain piece in a neutral color would fix it."], notes };
 
+  const unseen = found.filter((f) => !seen.includes(outfitKey(f.outfit)));
+  if (unseen.length) found = unseen;
+
   // Take the best, then keep preferring outfits that repeat less of what's already on the list.
   const REPEAT: Partial<Record<ItemType, number>> = { top: 5, bottom: 4, layer: 2, shoes: 1.5 };
+  // The same top and bottom again reads as the same outfit, whatever the shoes.
+  const core = (o: Item[]) => o.filter((i) => i.type === "top" || i.type === "bottom").map((i) => i.id).join();
+  const SAME_CORE = 12;
   let pool = found.sort((a, b) => a.score - b.score).slice(0, 200);
   const outfits: Item[][] = [];
   while (pool.length && outfits.length < limit) {
     const best = pool.reduce((a, b) => (b.score < a.score ? b : a));
     outfits.push(best.outfit);
     pool = pool.filter((p) => p !== best).map((p) => ({
-      ...p, score: p.score + p.outfit.reduce((s, i) => s + (best.outfit.includes(i) && !lockedIds.includes(i.id) ? REPEAT[i.type!] ?? 0 : 0), 0),
+      ...p, score: p.score + (core(p.outfit) === core(best.outfit) ? SAME_CORE : 0) + p.outfit.reduce((s, i) => s + (best.outfit.includes(i) && !lockedIds.includes(i.id) ? REPEAT[i.type!] ?? 0 : 0), 0),
     }));
   }
 
@@ -222,5 +234,6 @@ export function explain(outfit: Item[], ctx: PickContext): string {
   const weather = { 1: "a hot day", 2: "a warm day", 3: "a mild day", 4: "a cool day", 5: "a freezing day" }[warmthFor(ctx.temp)];
   const recent = outfit.some((i) => (i.type === "top" || i.type === "bottom") && ctx.lastWorn[i.id] && daysSince(ctx.lastWorn[i.id], ctx.day) <= 7);
   const rainy = ctx.wet && outfit.some((i) => i.waterproof) ? ", ready for wet weather" : "";
-  return `${FORMALITY[ctx.formality - 1]} and right for ${weather}${rainy}${recent ? "." : ", with nothing you wore this past week."}`;
+  const [top, bottom, shoes] = ["top", "bottom", "shoes"].map((t) => outfit.find((i) => i.type === t)?.name);
+  return `${top}, ${bottom} and ${shoes}: ${FORMALITY[ctx.formality - 1].toLowerCase()} and right for ${weather}${rainy}${recent ? "." : ", with nothing you wore this past week."}`;
 }

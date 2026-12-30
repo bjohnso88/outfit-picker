@@ -2,7 +2,7 @@
 import type { z } from "zod";
 import { FORMALITY, type Item } from "../shared/items";
 import type { DayEvent, Option, Pick, Today } from "../shared/picks";
-import { buildOutfits, contextFor, explain, formalityFor, swapsFor, type PickContext } from "../shared/rules";
+import { buildOutfits, contextFor, explain, formalityFor, outfitKey, swapsFor, type PickContext } from "../shared/rules";
 import { rankOutfits } from "./ai";
 import { sendToAll } from "./push";
 import { allItems } from "./routes/items";
@@ -51,7 +51,7 @@ async function lastWorn(db: D1Database): Promise<Record<number, string>> {
   return Object.fromEntries(results.map((r) => [r.item_id, r.day]));
 }
 
-export async function makePick(env: Env, input: z.infer<typeof pickSchema>): Promise<Today> {
+export async function makePick(env: Env, input: z.output<typeof pickSchema>): Promise<Today> {
   const { settings, items, today } = await load(env);
   const conditions = input.weather ?? (today.weather && { temp: today.weather.feels, wet: today.weather.wet });
   if (!conditions) throw new PickError("There's no forecast right now. Choose the temperature to get a pick.");
@@ -64,7 +64,8 @@ export async function makePick(env: Env, input: z.infer<typeof pickSchema>): Pro
     formality: input.formality ?? today.formality, day: today.day, lastWorn: await lastWorn(env.DB),
   };
   const ctx = input.formality ? base : contextFor(locked, base);
-  const { outfits, missing, notes } = buildOutfits(items, ctx, input.locked);
+  const before = input.fresh ? today.pick?.seen ?? [] : [];
+  const { outfits, missing, notes } = buildOutfits(items, ctx, input.locked, before);
 
   const byRules = (list: Item[][]): Option[] => list.map((o) => ({ item_ids: o.map((i) => i.id), reason: explain(o, ctx) }));
   // Plans go to AI only as a dress level. Event titles stay in this app.
@@ -76,7 +77,10 @@ export async function makePick(env: Env, input: z.infer<typeof pickSchema>): Pro
   for (const option of byRules(outfits)) {
     if (options.length < 3 && !options.some((o) => o.item_ids.join() === option.item_ids.join())) options.push(option);
   }
-  const pick: Pick = { options, index: 0, locked: input.locked, by: ranked ? "ai" : "rules", missing, notes, temp: ctx.temp, wet: ctx.wet, formality: ctx.formality, swapped: [] };
+  const shown = options.map((o) => outfitKey(o.item_ids.map((id) => items.find((i) => i.id === id)!)));
+  // Once everything has been shown, start the list over.
+  const seen = shown.some((k) => before.includes(k)) ? shown : [...before, ...shown];
+  const pick: Pick = { options, index: 0, locked: input.locked, by: ranked ? "ai" : "rules", missing, notes, temp: ctx.temp, wet: ctx.wet, formality: ctx.formality, swapped: [], seen };
   await env.DB.prepare("INSERT INTO picks (day, json) VALUES (?, ?) ON CONFLICT (day) DO UPDATE SET json = excluded.json, worn = 0").bind(today.day, JSON.stringify(pick)).run();
   return { ...today, pick: { ...pick, worn: false } };
 }
@@ -160,7 +164,7 @@ export async function morningPush(env: Env): Promise<void> {
   if (!claim.meta.changes) return;
   try {
     let today = await getToday(env);
-    if (!today.pick?.options.length) today = await makePick(env, { locked: [] });
+    if (!today.pick?.options.length) today = await makePick(env, { locked: [], fresh: false });
     const pick = today.pick!;
     const option = pick.options[pick.index];
     const names = option && (await allItems(env.DB)).filter((i) => option.item_ids.includes(i.id)).map((i) => i.name);

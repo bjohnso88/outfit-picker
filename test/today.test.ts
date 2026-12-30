@@ -139,6 +139,21 @@ describe("build around this", () => {
   });
 });
 
+describe("asking for new outfits", () => {
+  it("shows ones I haven't seen until they run out", async () => {
+    rank = () => new Response("{}", { status: 500 });
+    const shown: string[] = [];
+    // 2 tops, 2 bottoms and 2 shoes make 8 outfits.
+    for (const count of [3, 3, 2]) {
+      const p = await pick({ fresh: true });
+      expect(p.options).toHaveLength(count);
+      shown.push(...p.options.map((o) => [...o.item_ids].sort().join()));
+    }
+    expect(new Set(shown).size).toBe(8);
+    expect((await pick({ fresh: true })).options).toHaveLength(3);
+  });
+});
+
 describe("changing the outfit", () => {
   it("swaps one piece, leaves the rest, and keeps offering new ones", async () => {
     const third = await addThirdShoes();
