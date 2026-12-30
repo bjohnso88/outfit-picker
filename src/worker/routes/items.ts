@@ -17,12 +17,14 @@ const getItem = async (db: D1Database, id: number) => {
   return row && toItem(row);
 };
 
+export async function allItems(db: D1Database): Promise<Item[]> {
+  const { results } = await db.prepare("SELECT * FROM items ORDER BY id DESC").all<Row>();
+  return results.map(toItem);
+}
+
 export const items = new Hono<AppEnv>();
 
-items.get("/", async (c) => {
-  const { results } = await c.env.DB.prepare("SELECT * FROM items ORDER BY id DESC").all<Row>();
-  return c.json(results.map(toItem));
-});
+items.get("/", async (c) => c.json(await allItems(c.env.DB)));
 
 /** Body is one JPEG. The draft is stored before AI runs, so a failure never loses the photo. */
 items.post("/", async (c) => {

@@ -14,21 +14,25 @@ wears.get("/", async (c) => {
   return c.json(results.map((r): Wear => ({ ...r, item_ids: JSON.parse(r.item_ids) })));
 });
 
-/** "I wore this": logs the outfit and marks what needs washing, all or nothing. */
+/** Logs an outfit and marks what needs washing, all or nothing. Null if an item isn't in the closet. */
+export async function logWear(db: D1Database, day: string, itemIds: number[]): Promise<number[] | null> {
+  const { results } = await db.prepare("SELECT id, type, wash_after FROM items WHERE draft = 0 AND id IN (SELECT value FROM json_each(?))")
+    .bind(JSON.stringify(itemIds)).all<Pick<Item, "id" | "type"> & { wash_after: number }>();
+  if (results.length !== itemIds.length) return null;
+  const dirty = results.filter((r) => dirtyAfterWear({ type: r.type, wash_after: !!r.wash_after })).map((r) => r.id);
+  await db.batch([
+    db.prepare("INSERT INTO wears (worn_on) VALUES (?)").bind(day),
+    db.prepare("INSERT INTO wear_items (wear_id, item_id) SELECT (SELECT max(id) FROM wears), value FROM json_each(?)").bind(JSON.stringify(itemIds)),
+    db.prepare("UPDATE items SET dirty = 1 WHERE id IN (SELECT value FROM json_each(?))").bind(JSON.stringify(dirty)),
+  ]);
+  return dirty;
+}
+
 wears.post("/", async (c) => {
   const parsed = wearSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ error: "invalid", message: "Pick at least one item and a date." }, 400);
-  const { worn_on, item_ids } = parsed.data;
-  const { results } = await c.env.DB.prepare("SELECT id, type, wash_after FROM items WHERE draft = 0 AND id IN (SELECT value FROM json_each(?))")
-    .bind(JSON.stringify(item_ids)).all<Pick<Item, "id" | "type"> & { wash_after: number }>();
-  if (results.length !== item_ids.length) return c.json({ error: "not_found", message: "One of those items isn't in your closet anymore." }, 404);
-
-  const dirty = results.filter((r) => dirtyAfterWear({ type: r.type, wash_after: !!r.wash_after })).map((r) => r.id);
-  await c.env.DB.batch([
-    c.env.DB.prepare("INSERT INTO wears (worn_on) VALUES (?)").bind(worn_on),
-    c.env.DB.prepare("INSERT INTO wear_items (wear_id, item_id) SELECT (SELECT max(id) FROM wears), value FROM json_each(?)").bind(JSON.stringify(item_ids)),
-    c.env.DB.prepare("UPDATE items SET dirty = 1 WHERE id IN (SELECT value FROM json_each(?))").bind(JSON.stringify(dirty)),
-  ]);
+  const dirty = await logWear(c.env.DB, parsed.data.worn_on, parsed.data.item_ids);
+  if (!dirty) return c.json({ error: "not_found", message: "One of those items isn't in your closet anymore." }, 404);
   return c.json({ dirty_ids: dirty }, 201);
 });
 

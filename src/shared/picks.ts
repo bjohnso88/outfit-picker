@@ -1,0 +1,56 @@
+export interface Weather {
+  now: number;
+  high: number;
+  low: number;
+  /** Average feels-like for the rest of the waking day, which is what to dress for. */
+  feels: number;
+  wet: boolean;
+  summary: string;
+  place: string;
+}
+
+export interface DayEvent {
+  id: number;
+  start: string | null;
+  title: string;
+}
+
+export interface Option {
+  item_ids: number[];
+  reason: string;
+}
+
+export interface Pick {
+  options: Option[];
+  /** Which option is the current outfit. */
+  index: number;
+  locked: number[];
+  by: "ai" | "rules";
+  missing: string[];
+  notes: string[];
+  /** What the outfits were built for, so a swap follows the same rules. */
+  temp: number;
+  wet: boolean;
+  formality: number;
+  /** Pieces already swapped away, so tapping Swap again keeps moving. */
+  swapped: number[];
+  /** Outfits already shown, so asking for new ones gives new ones. */
+  seen: string[];
+}
+
+export interface Today {
+  day: string;
+  weather: Weather | null;
+  has_place: boolean;
+  events: DayEvent[];
+  /** Suggested by today's plans. */
+  formality: number;
+  pick: (Pick & { worn: boolean }) | null;
+}
+
+export interface Place {
+  name: string;
+  lat: number;
+  lon: number;
+  tz: string;
+}

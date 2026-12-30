@@ -38,6 +38,18 @@ export function Closet({ items, drafts, reload }: { items: Item[]; drafts: numbe
     return `${picked!.length} marked washed.`;
   });
 
+  async function buildAround() {
+    setBusy(true);
+    setError("");
+    try {
+      await api.pick({ locked: picked! });
+      location.hash = "/";
+    } catch (err) {
+      setError((err as Error).message);
+      setBusy(false);
+    }
+  }
+
   const chip = (label: string, on: boolean, onClick: () => void) => <button key={label} className="chip" aria-pressed={on} onClick={onClick}>{label}</button>;
 
   if (!items.length) {
@@ -90,6 +102,7 @@ export function Closet({ items, drafts, reload }: { items: Item[]; drafts: numbe
             <button className="primary" disabled={busy || !picked.length || !date} onClick={wore}>I wore this</button>
             <button disabled={busy || !picked.length} onClick={washed}>Mark washed</button>
           </div>
+          <button disabled={busy || !picked.length} onClick={buildAround}>Build an outfit around {picked.length > 1 ? "these" : "this"}</button>
         </div>
       )}
     </>

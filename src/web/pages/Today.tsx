@@ -1,0 +1,161 @@
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { FORMALITY, WARMTH, type Item } from "../../shared/items";
+import type { Today as TodayData } from "../../shared/picks";
+import { api, photoUrl, prettyTime, type PickInput } from "../api";
+
+/** A typical temperature for each step, for days with no forecast. */
+const TEMPS = [85, 72, 57, 40, 15];
+
+export function Today({ items, reload }: { items: Item[]; reload: () => Promise<void> }) {
+  const [data, setData] = useState<TodayData | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const [title, setTitle] = useState("");
+  const [start, setStart] = useState("");
+  const [manual, setManual] = useState<{ temp: number; wet: boolean }>({ temp: TEMPS[2], wet: false });
+  const started = useRef(false);
+
+  const run = useCallback(async (label: string, action: () => Promise<TodayData>) => {
+    setBusy(label);
+    setError("");
+    try {
+      setData(await action());
+      return true;
+    } catch (err) {
+      setError((err as Error).message);
+      return false;
+    } finally {
+      setBusy(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    void run("Loading…", async () => {
+      const today = await api.today();
+      // Nothing picked yet, or the closet may have changed since nothing could be: pick now.
+      const needsPick = !today.pick || (!today.pick.options.length && !today.pick.worn);
+      return needsPick && today.weather ? api.pick({ locked: today.pick?.locked ?? [] }) : today;
+    });
+  }, [run]);
+
+  if (!data) return <><h1>Today</h1>{error ? <p className="error" role="alert">{error}</p> : <p className="muted" role="status">Choosing an outfit…</p>}</>;
+
+  const { weather, pick, events } = data;
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const names = (ids: number[]) => ids.map((id) => byId.get(id)?.name).filter(Boolean).join(", ");
+  const repick = (over: Partial<PickInput> = {}) => run("Choosing outfits…", () => api.pick({ locked: pick?.locked ?? [], weather: weather ? null : manual, ...over }));
+
+  async function addEvent(e: FormEvent) {
+    e.preventDefault();
+    if (await run("Saving…", () => api.addEvent(title, start || null))) { setTitle(""); setStart(""); }
+  }
+  async function wore() {
+    if (await run("Logging…", api.woreToday)) await reload();
+  }
+
+  return (
+    <>
+      <h1>Today</h1>
+      {weather
+        ? <p className="weather"><strong>{weather.now}°</strong> {weather.summary} <span className="muted">High {weather.high}°, low {weather.low}°{weather.wet ? ", wet at times" : ""}</span></p>
+        : (
+          <div className="panel">
+            <p>{data.has_place ? "The forecast isn't available right now." : <>Add your location in <a href="#/settings">Settings</a> for the forecast.</>} Or choose the weather:</p>
+            <div className="fields">
+              <label>Temperature
+                <select value={manual.temp} onChange={(e) => setManual({ ...manual, temp: Number(e.target.value) })}>
+                  {WARMTH.map((w, i) => <option key={w} value={TEMPS[i]}>{w}</option>)}
+                </select>
+              </label>
+              <label className="check"><input type="checkbox" checked={manual.wet} onChange={(e) => setManual({ ...manual, wet: e.target.checked })} />Rain or snow</label>
+            </div>
+            {!pick && <button className="primary" disabled={!!busy} onClick={() => repick()}>Pick an outfit</button>}
+          </div>
+        )}
+
+      {error && <p className="error" role="alert">{error}</p>}
+      {busy && <p className="muted" role="status">{busy}</p>}
+
+      {pick && (
+        <section aria-label="Outfits" aria-busy={!!busy}>
+          {pick.locked.length > 0 && <p className="notice">Built around: {names(pick.locked)}</p>}
+          {pick.missing.length > 0 && (
+            <div className="panel">
+              <strong>Can't make a good outfit yet</strong>
+              <ul>{pick.missing.map((m) => <li key={m}>{m}</li>)}</ul>
+              <a href="#/closet">Open closet</a>
+            </div>
+          )}
+          {pick.notes.map((n) => <p key={n} className="muted">{n}</p>)}
+
+          {pick.options.map((o, n) => n === pick.index ? (
+            <article key={n} className="outfit">
+              <p className="reason">{o.reason}</p>
+              <div className="grid">
+                {o.item_ids.map((id) => byId.get(id)).filter((i) => i !== undefined).map((i) => {
+                  const locked = pick.locked.includes(i.id);
+                  return (
+                    <div key={i.id} className="card">
+                      <img src={photoUrl(i)} alt="" />
+                      <span className="name">{i.name}</span>
+                      <span className="muted">{i.type}</span>
+                      {!pick.worn && (
+                        <div className="piece">
+                          <button aria-pressed={locked} aria-label={`${locked ? "Unlock" : "Lock"} ${i.name}`} disabled={!!busy} onClick={() => run("Saving…", () => api.lock(i.id))}>{locked ? "Locked" : "Lock"}</button>
+                          <button aria-label={`Swap ${i.name}`} disabled={!!busy || locked} onClick={() => run("Swapping…", () => api.swap(i.id))}>Swap</button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+              {pick.worn
+                ? <p className="notice" role="status">Logged as worn today. <button onClick={() => repick({ locked: [] })} disabled={!!busy}>Pick another</button></p>
+                : (
+                  <div className="row wide">
+                    <button className="primary" disabled={!!busy} onClick={wore}>Wore it</button>
+                    <button disabled={!!busy} onClick={() => repick({ fresh: true, formality: pick.formality })}>{pick.locked.length ? "More around these" : "New outfits"}</button>
+                  </div>
+                )}
+            </article>
+          ) : !pick.worn && (
+            <button key={n} className="other" disabled={!!busy} onClick={() => run("Switching…", () => api.choose(n))}>
+              <span className="thumbs">{o.item_ids.map((id) => byId.get(id)).filter((i) => i !== undefined).map((i) => <img key={i.id} src={photoUrl(i)} alt={i.name} />)}</span>
+              <span>{o.reason}</span>
+            </button>
+          ))}
+          {pick.locked.length > 0 && !pick.worn && <button disabled={!!busy} onClick={() => repick({ locked: [] })}>Clear locked items</button>}
+          {pick.by === "rules" && pick.options.length > 0 && <p className="muted">Picked by the built-in rules. AI wasn't available.</p>}
+        </section>
+      )}
+
+      <h2>Plans</h2>
+      {events.map((e) => (
+        <div key={e.id} className="row event">
+          <span>{e.start && <strong>{prettyTime(e.start)} </strong>}{e.title}</span>
+          <button aria-label={`Remove ${e.title}`} disabled={!!busy} onClick={() => run("Saving…", () => api.removeEvent(e.id))}>Remove</button>
+        </div>
+      ))}
+      <form onSubmit={addEvent} className="add-event">
+        <label>Add a plan<input value={title} maxLength={120} required placeholder="Dinner downtown" onChange={(e) => setTitle(e.target.value)} /></label>
+        <label>Time<input type="time" value={start} onChange={(e) => setStart(e.target.value)} /></label>
+        <button disabled={!!busy || !title.trim()}>Add</button>
+      </form>
+      {pick && !pick.worn && pick.locked.length === 0 && data.formality !== pick.formality && (
+        <div className="panel">
+          <p>Your plans call for {FORMALITY[data.formality - 1].toLowerCase()}. These outfits are {FORMALITY[pick.formality - 1].toLowerCase()}.</p>
+          <button disabled={!!busy} onClick={() => repick({ formality: data.formality })}>Dress for my plans</button>
+        </div>
+      )}
+      {pick && !pick.worn && (
+        <label>Dress for
+          <select value={pick.formality} disabled={!!busy} onChange={(e) => repick({ formality: Number(e.target.value) })}>
+            {FORMALITY.map((f, i) => <option key={f} value={i + 1}>{f}{i + 1 === data.formality ? " (from your plans)" : ""}</option>)}
+          </select>
+        </label>
+      )}
+    </>
+  );
+}

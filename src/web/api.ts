@@ -1,4 +1,12 @@
 import type { Item, ItemFields, Settings, Wear } from "../shared/items";
+import type { Place, Today } from "../shared/picks";
+
+export interface PickInput {
+  locked: number[];
+  formality?: number;
+  fresh?: boolean;
+  weather?: { temp: number; wet: boolean } | null;
+}
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
@@ -34,7 +42,18 @@ export const api = {
   wore: (worn_on: string, item_ids: number[]) => request<{ dirty_ids: number[] }>("/wears", "POST", { worn_on, item_ids }),
   deleteWear: (id: number) => request<void>(`/wears/${id}`, "DELETE"),
   settings: () => request<Settings>("/settings"),
-  setCap: (ai_cap_cents: number) => request<void>("/settings", "PUT", { ai_cap_cents }),
+  saveSettings: (change: Partial<Pick<Settings, "ai_cap_cents" | "style" | "runs" | "push_time">> & { place?: Place }) => request<void>("/settings", "PUT", change),
+  places: (q: string) => request<Place[]>(`/settings/places?q=${encodeURIComponent(q)}`),
+  savePush: (sub: PushSubscriptionJSON) => request<void>("/settings/push", "POST", sub),
+  testPush: () => request<{ sent: number }>("/settings/push/test", "POST"),
+  today: () => request<Today>(`/today?tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`),
+  pick: (input: PickInput) => request<Today>("/today/pick", "POST", input),
+  choose: (index: number) => request<Today>("/today/choose", "POST", { index }),
+  lock: (item_id: number) => request<Today>("/today/lock", "POST", { item_id }),
+  swap: (item_id: number) => request<Today>("/today/swap", "POST", { item_id }),
+  woreToday: () => request<Today>("/today/wore", "POST"),
+  addEvent: (title: string, start: string | null) => request<Today>("/today/events", "POST", { title, start }),
+  removeEvent: (id: number) => request<Today>(`/today/events/${id}`, "DELETE"),
 };
 
 export const photoUrl = (item: Item) => `/api/photos/${item.photo_key}`;
@@ -44,6 +63,9 @@ export function localDate(d = new Date()): string {
   const p = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
+
+/** "18:30" in the phone's own style, like 6:30 PM. */
+export const prettyTime = (t: string) => new Date(`2000-01-01T${t}`).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 
 /** Shrinks and re-encodes on the phone, which also strips the photo's GPS location. Never falls back to the original. */
 export async function prepareImage(file: File): Promise<Blob> {

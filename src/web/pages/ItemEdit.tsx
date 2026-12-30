@@ -24,7 +24,7 @@ export function ItemEdit({ item, drafts, reload }: { item: Item; drafts: Item[];
   }
 
   const nextDraft = drafts.find((d) => d.id !== item.id);
-  const after = item.draft ? (nextDraft ? `/item/${nextDraft.id}` : "/") : "/";
+  const after = item.draft ? (nextDraft ? `/item/${nextDraft.id}` : "/closet") : "/closet";
 
   function save(e: FormEvent) {
     e.preventDefault();
@@ -54,7 +54,7 @@ export function ItemEdit({ item, drafts, reload }: { item: Item; drafts: Item[];
     <form onSubmit={save}>
       <header className="row">
         <h1>{item.draft ? "Review" : "Edit item"}</h1>
-        <a href={item.draft ? "#/add" : "#/"}>Back</a>
+        <a href={item.draft ? "#/add" : "#/closet"}>Back</a>
       </header>
       <img className="photo" src={photoUrl(item)} alt="Photo of this item" />
       <label>Name<input value={f.name} maxLength={80} required onChange={(e) => set("name", e.target.value)} /></label>
@@ -73,7 +73,7 @@ export function ItemEdit({ item, drafts, reload }: { item: Item; drafts: Item[];
         : <label className="check"><input type="checkbox" checked={f.wash_after} onChange={(e) => set("wash_after", e.target.checked)} />Needs washing after each wear</label>}
       {error && <p className="error" role="alert">{error}</p>}
       <button className="primary" disabled={busy}>{item.draft ? (nextDraft ? "Save and review next" : "Save to closet") : "Save"}</button>
-      {item.dirty && <button type="button" disabled={busy} onClick={() => run(() => api.washed([item.id]), "/")}>Mark washed</button>}
+      {item.dirty && <button type="button" disabled={busy} onClick={() => run(() => api.washed([item.id]), "/closet")}>Mark washed</button>}
       <button type="button" className="danger" disabled={busy}
         onClick={() => confirm("Delete this item and its photo? This can't be undone.") && void run(() => api.deleteItem(item.id), after)}>Delete</button>
     </form>

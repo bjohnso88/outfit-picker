@@ -18,8 +18,8 @@ export function api(path: string, method = "GET", body?: unknown) {
 }
 
 export async function reset() {
-  await env.DB.batch(["wear_items", "wears", "items", "sessions", "ai_spend"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
-  await env.DB.prepare("UPDATE settings SET v = '200' WHERE k = 'ai_cap_cents'").run();
+  await env.DB.batch(["wear_items", "wears", "items", "sessions", "ai_spend", "picks", "events", "subs", "settings"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
+  await env.DB.prepare("INSERT INTO settings (k, v) VALUES ('ai_cap_cents', '200')").run();
 }
 
 export const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
@@ -28,14 +28,19 @@ export const POLO: Omit<ItemFields, "wash_after"> = {
   name: "Navy knit polo", type: "top", color: "navy", color2: null, pattern: "solid", warmth: 2, formality: 3, fit: "regular", waterproof: false,
 };
 
-/** Replaces the network, so tests never reach the real AI. */
-export function mockAI(reply: () => Response | Promise<Response>) {
+type Reply = (req: Request) => Response | Promise<Response>;
+
+/** Replaces the network, so tests never reach a real service. */
+export function mockNet(hosts: Record<string, Reply>) {
   return vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-    const { hostname } = new URL(new Request(input as RequestInfo, init).url);
-    if (hostname !== "api.anthropic.com") throw new Error(`Unexpected request to ${hostname}`);
-    return reply();
+    const req = new Request(input as RequestInfo, init);
+    const reply = hosts[new URL(req.url).hostname];
+    if (!reply) throw new Error(`Unexpected request to ${req.url}`);
+    return reply(req);
   });
 }
+
+export const mockAI = (reply: Reply) => mockNet({ "api.anthropic.com": reply });
 
 export const aiReply = (payload: unknown = POLO, usage = { input_tokens: 1000, output_tokens: 200 }) =>
   Response.json({ id: "msg_test", type: "message", role: "assistant", model: "test", stop_reason: "end_turn", stop_sequence: null, usage, content: [{ type: "text", text: JSON.stringify(payload) }] });

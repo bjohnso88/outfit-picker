@@ -1,7 +1,7 @@
 # Outfit Picker
 
-A private closet app: photograph your clothes, log what you wore, and track what needs washing.
-Outfit picking and a smart mirror display come next.
+A private closet app: photograph your clothes, get a daily outfit from what's clean, and track what needs washing.
+A smart mirror display comes next.
 
 - Public demo, with a made-up closet: https://outfitpicker.bixjohnson.com/demo/
 - The app itself needs a login key.
@@ -15,6 +15,8 @@ This repo is public. No real closet data, photos, or keys belong in it.
 | `src/worker/` | Cloudflare Worker: login and API, on D1 (data) and a private R2 bucket (photos) |
 | `src/worker/ai.ts` | Every AI call, the model, its prices, and the monthly spending cap |
 | `src/shared/items.ts` | Clothing fields and the "what gets dirty" rule |
+| `src/shared/rules.ts` | The picking rules. They work without AI, which only ranks and explains the results |
+| `src/worker/today.ts` | The daily pick: weather, plans, locking, swapping, and the morning notification |
 | `src/web/` | The home-screen web app |
 | `public/demo/` | The demo: one standalone page that is blocked from making network requests |
 | `migrations/` | Database setup |

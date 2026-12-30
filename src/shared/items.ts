@@ -41,6 +41,13 @@ export interface Wear {
 export interface Settings {
   ai_cap_cents: number;
   ai_spent_cents: number;
+  style: string;
+  /** 1 runs warm (dress lighter), -1 runs cold. */
+  runs: number;
+  place: string | null;
+  /** HH:MM, or null when the morning notification is off. */
+  push_time: string | null;
+  vapid_key: string | null;
 }
 
 const ALWAYS_WASH: readonly ItemType[] = ["top", "bottom", "layer", "socks"];

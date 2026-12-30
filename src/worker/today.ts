@@ -1,0 +1,177 @@
+// The daily pick: gathers weather, plans and laundry, lets the rules build outfits, then asks AI to rank them.
+import type { z } from "zod";
+import { FORMALITY, type Item } from "../shared/items";
+import type { DayEvent, Option, Pick, Today } from "../shared/picks";
+import { buildOutfits, contextFor, explain, formalityFor, outfitKey, swapsFor, type PickContext } from "../shared/rules";
+import { rankOutfits } from "./ai";
+import { sendToAll } from "./push";
+import { allItems } from "./routes/items";
+import { logWear } from "./routes/wears";
+import type { pickSchema } from "./schema";
+import { getSettings, localNow } from "./settings";
+import { getWeather } from "./weather";
+
+/** A problem to show the person as is. */
+export class PickError extends Error {}
+
+const RUNS_DEGREES = 8;
+
+async function loadPick(db: D1Database, day: string, items: Item[]): Promise<Today["pick"]> {
+  const row = await db.prepare("SELECT json, worn FROM picks WHERE day = ?").bind(day).first<{ json: string; worn: number }>();
+  if (!row) return null;
+  const pick: Pick = JSON.parse(row.json);
+  if (row.worn || !pick.options.length) return { ...pick, worn: !!row.worn };
+  // Drop outfits that stopped being possible since they were picked: an item was deleted or went in the wash.
+  const usable = new Set(items.filter((i) => !i.draft && (!i.dirty || pick.locked.includes(i.id))).map((i) => i.id));
+  const current = pick.options[pick.index];
+  const options = pick.options.filter((o) => o.item_ids.every((id) => usable.has(id)));
+  if (!options.length) return null;
+  return { ...pick, options, index: Math.max(options.indexOf(current), 0), worn: false };
+}
+
+const savePick = (db: D1Database, day: string, pick: Pick) =>
+  db.prepare("UPDATE picks SET json = ? WHERE day = ?").bind(JSON.stringify({ ...pick, worn: undefined }), day).run();
+
+async function load(env: Env) {
+  const [settings, items] = await Promise.all([getSettings(env.DB), allItems(env.DB)]);
+  const { day } = localNow(settings.tz);
+  const [weather, events, pick] = await Promise.all([
+    getWeather(env.DB, settings.place),
+    env.DB.prepare("SELECT id, start, title FROM events WHERE day = ? ORDER BY start IS NOT NULL, start, id").bind(day).all<DayEvent>(),
+    loadPick(env.DB, day, items),
+  ]);
+  const today: Today = { day, weather, has_place: !!settings.place, events: events.results, formality: formalityFor(events.results.map((e) => e.title)), pick };
+  return { settings, items, today };
+}
+
+export const getToday = async (env: Env) => (await load(env)).today;
+
+async function lastWorn(db: D1Database): Promise<Record<number, string>> {
+  const { results } = await db.prepare("SELECT item_id, max(worn_on) AS day FROM wear_items JOIN wears ON wears.id = wear_id GROUP BY item_id").all<{ item_id: number; day: string }>();
+  return Object.fromEntries(results.map((r) => [r.item_id, r.day]));
+}
+
+export async function makePick(env: Env, input: z.output<typeof pickSchema>): Promise<Today> {
+  const { settings, items, today } = await load(env);
+  const conditions = input.weather ?? (today.weather && { temp: today.weather.feels, wet: today.weather.wet });
+  if (!conditions) throw new PickError("There's no forecast right now. Choose the temperature to get a pick.");
+  const locked = items.filter((i) => !i.draft && input.locked.includes(i.id));
+  if (locked.length !== new Set(input.locked).size) throw new PickError("One of those items isn't in your closet anymore.");
+
+  const base: PickContext = {
+    // Someone who runs warm dresses as if it were warmer out.
+    temp: conditions.temp + settings.runs * RUNS_DEGREES, wet: conditions.wet,
+    formality: input.formality ?? today.formality, day: today.day, lastWorn: await lastWorn(env.DB),
+  };
+  const ctx = input.formality ? base : contextFor(locked, base);
+  const before = input.fresh ? today.pick?.seen ?? [] : [];
+  const { outfits, missing, notes } = buildOutfits(items, ctx, input.locked, before);
+
+  const byRules = (list: Item[][]): Option[] => list.map((o) => ({ item_ids: o.map((i) => i.id), reason: explain(o, ctx) }));
+  // Plans go to AI only as a dress level. Event titles stay in this app.
+  const ranked = outfits.length ? await rankOutfits(env, {
+    outfits, style: settings.style, locked: input.locked,
+    weather: `feels like ${Math.round(conditions.temp)}°F, ${conditions.wet ? "wet" : "dry"}`, plans: FORMALITY[ctx.formality - 1],
+  }) : null;
+  const options = ranked ?? [];
+  for (const option of byRules(outfits)) {
+    if (options.length < 3 && !options.some((o) => o.item_ids.join() === option.item_ids.join())) options.push(option);
+  }
+  const shown = options.map((o) => outfitKey(o.item_ids.map((id) => items.find((i) => i.id === id)!)));
+  // Once everything has been shown, start the list over.
+  const seen = shown.some((k) => before.includes(k)) ? shown : [...before, ...shown];
+  const pick: Pick = { options, index: 0, locked: input.locked, by: ranked ? "ai" : "rules", missing, notes, temp: ctx.temp, wet: ctx.wet, formality: ctx.formality, swapped: [], seen };
+  await env.DB.prepare("INSERT INTO picks (day, json) VALUES (?, ?) ON CONFLICT (day) DO UPDATE SET json = excluded.json, worn = 0").bind(today.day, JSON.stringify(pick)).run();
+  return { ...today, pick: { ...pick, worn: false } };
+}
+
+/** Loads the current outfit, or explains why there isn't one to change. */
+async function current(env: Env) {
+  const loaded = await load(env);
+  const { pick } = loaded.today;
+  if (!pick?.options.length) throw new PickError("There's no outfit yet. Pick one first.");
+  return { ...loaded, pick };
+}
+
+export async function choose(env: Env, index: number | "next"): Promise<Today> {
+  const { today, pick } = await current(env);
+  const to = index === "next" ? (pick.index + 1) % pick.options.length : index;
+  if (!pick.options[to]) throw new PickError("That outfit isn't on the list anymore.");
+  pick.index = to;
+  pick.swapped = [];
+  await savePick(env.DB, today.day, pick);
+  return today;
+}
+
+/** Locks or unlocks a piece of the current outfit. */
+export async function toggleLock(env: Env, itemId: number): Promise<Today> {
+  const { today, pick } = await current(env);
+  if (pick.locked.includes(itemId)) pick.locked = pick.locked.filter((id) => id !== itemId);
+  else if (pick.options[pick.index].item_ids.includes(itemId)) pick.locked = [...pick.locked, itemId];
+  else throw new PickError("That item isn't in this outfit.");
+  await savePick(env.DB, today.day, pick);
+  return today;
+}
+
+export async function swap(env: Env, itemId: number): Promise<Today> {
+  const { items, today, pick } = await current(env);
+  const option = pick.options[pick.index];
+  const outfit = option.item_ids.map((id) => items.find((i) => i.id === id)!);
+  const out = outfit.find((i) => i.id === itemId);
+  if (!out) throw new PickError("That item isn't in this outfit.");
+  if (pick.locked.includes(itemId)) throw new PickError("That one is locked. Unlock it to swap it.");
+  const ctx: PickContext = { temp: pick.temp, wet: pick.wet, formality: pick.formality, day: today.day, lastWorn: await lastWorn(env.DB) };
+  const choices = swapsFor(items, outfit, out, ctx);
+  if (!choices.length) throw new PickError(`Nothing else clean goes with the rest of this outfit in place of ${out.name}.`);
+  // Keep moving through the choices, then start over once they've all been seen.
+  let next = choices.find((c) => !pick.swapped.includes(c.id));
+  if (!next) {
+    pick.swapped = pick.swapped.filter((id) => !choices.some((c) => c.id === id));
+    next = choices[0];
+  }
+  pick.swapped = [...new Set([...pick.swapped, itemId])];
+  const changed = outfit.map((i) => (i.id === itemId ? next : i));
+  pick.options[pick.index] = { item_ids: changed.map((i) => i.id), reason: explain(changed, ctx) };
+  await savePick(env.DB, today.day, pick);
+  return today;
+}
+
+export async function wore(env: Env): Promise<Today> {
+  const { today, pick } = await current(env);
+  // Claiming it first means a double tap can't log the outfit twice.
+  const claimed = await env.DB.prepare("UPDATE picks SET worn = 1, json = ? WHERE day = ? AND worn = 0").bind(JSON.stringify({ ...pick, worn: undefined }), today.day).run();
+  if (claimed.meta.changes) {
+    try {
+      if (!(await logWear(env.DB, today.day, pick.options[pick.index].item_ids))) throw new PickError("One of those items isn't in your closet anymore.");
+    } catch (err) {
+      await env.DB.prepare("UPDATE picks SET worn = 0 WHERE day = ?").bind(today.day).run();
+      throw err;
+    }
+  }
+  return { ...today, pick: { ...pick, worn: true } };
+}
+
+/** Runs every 15 minutes. Sends once a day, at or up to 2 hours after the chosen time. */
+export async function morningPush(env: Env): Promise<void> {
+  const { push_time, tz } = await getSettings(env.DB);
+  if (!push_time) return;
+  const { day, time } = localNow(tz);
+  const minutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+  const late = minutes(time) - minutes(push_time);
+  if (late < 0 || late > 120) return;
+  // Claim today, so an overlapping run can't send it twice.
+  const claim = await env.DB.prepare("INSERT INTO settings (k, v) VALUES ('push_day', ?1) ON CONFLICT (k) DO UPDATE SET v = ?1 WHERE v <> ?1").bind(day).run();
+  if (!claim.meta.changes) return;
+  try {
+    let today = await getToday(env);
+    if (!today.pick?.options.length) today = await makePick(env, { locked: [], fresh: false });
+    const pick = today.pick!;
+    const option = pick.options[pick.index];
+    const names = option && (await allItems(env.DB)).filter((i) => option.item_ids.includes(i.id)).map((i) => i.name);
+    const weather = today.weather ? `${today.weather.now}° and ${today.weather.summary.toLowerCase()}. ` : "";
+    await sendToAll(env, { title: names ? "Today's outfit" : "No outfit for today", body: weather + (names ? names.join(", ") : pick.missing.join(" ")) });
+  } catch (err) {
+    console.error("Morning push failed, will try again:", err);
+    await env.DB.prepare("DELETE FROM settings WHERE k = 'push_day'").run();
+  }
+}

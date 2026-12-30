@@ -6,7 +6,7 @@ export default defineConfig(async () => ({
     cloudflareTest({
       wrangler: { configPath: "./wrangler.jsonc" },
       miniflare: {
-        bindings: { API_KEY: "test-key", ANTHROPIC_API_KEY: "test-anthropic-key", TEST_MIGRATIONS: await readD1Migrations("./migrations") },
+        bindings: { API_KEY: "test-key", ANTHROPIC_API_KEY: "test-anthropic-key", VAPID_PUBLIC_KEY: "", VAPID_PRIVATE_KEY: "", TEST_MIGRATIONS: await readD1Migrations("./migrations") },
       },
     }),
   ],
