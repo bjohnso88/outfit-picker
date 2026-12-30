@@ -1,5 +1,5 @@
 import type { Command, Mirrors } from "../shared/commands";
-import type { Item, ItemFields, Settings, Wear } from "../shared/items";
+import type { Favorite, Item, ItemFields, Settings, Wear, WearStats } from "../shared/items";
 import type { Place, Today } from "../shared/picks";
 
 export interface PickInput {
@@ -41,6 +41,11 @@ export const api = {
   choosePicture: (id: number, key: string) => request<Item>(`/items/${id}/picture`, "PUT", { key }),
   deleteItem: (id: number) => request<void>(`/items/${id}`, "DELETE"),
   washed: (ids: number[]) => request<void>("/items/washed", "POST", { ids }),
+  needsWash: (id: number) => request<void>("/items/dirty", "POST", { ids: [id] }),
+  favorites: () => request<Favorite[]>("/favorites"),
+  addFavorite: (item_ids: number[]) => request<Favorite[]>("/favorites", "POST", { item_ids }),
+  removeFavorite: (id: number) => request<Favorite[]>(`/favorites/${id}`, "DELETE"),
+  stats: () => request<WearStats>("/wears/stats"),
   wears: () => request<Wear[]>("/wears"),
   wore: (worn_on: string, item_ids: number[]) => request<{ dirty_ids: number[] }>("/wears", "POST", { worn_on, item_ids }),
   deleteWear: (id: number) => request<void>(`/wears/${id}`, "DELETE"),

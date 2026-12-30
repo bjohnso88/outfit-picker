@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { alwaysWashed, COLORS, FITS, FORMALITY, PATTERNS, TYPES, WARMTH, type Item, type ItemFields } from "../../shared/items";
+import { alwaysWashed, getsDirty, COLORS, FITS, FORMALITY, PATTERNS, TYPES, WARMTH, type Item, type ItemFields } from "../../shared/items";
 import { api, photoUrl } from "../api";
 
 const go = (path: string) => { location.hash = path; };
@@ -43,9 +43,9 @@ export function ItemEdit({ item, drafts, reload }: { item: Item; drafts: Item[];
 
   function save(e: FormEvent) {
     e.preventDefault();
-    const { name, type, color, color2, pattern, warmth, formality, fit, waterproof, wash_after } = f;
+    const { name, type, color, color2, pattern, warmth, formality, fit, waterproof, wash_after, wash_every } = f;
     // The required selects guarantee these are filled in; the server checks again.
-    void run(() => api.saveItem(item.id, { name, type, color, color2, pattern, warmth, formality, fit, waterproof, wash_after } as ItemFields), after);
+    void run(() => api.saveItem(item.id, { name, type, color, color2, pattern, warmth, formality, fit, waterproof, wash_after, wash_every } as ItemFields), after);
   }
 
   const select = <K extends "type" | "color" | "color2" | "pattern" | "fit">(k: K, label: string, options: readonly string[], optional = false) => (
@@ -99,12 +99,21 @@ export function ItemEdit({ item, drafts, reload }: { item: Item; drafts: Item[];
         {select("fit", "Fit", FITS, true)}
       </div>
       <label className="check"><input type="checkbox" checked={f.waterproof} onChange={(e) => set("waterproof", e.target.checked)} />Good in rain or snow</label>
-      {alwaysWashed(f.type)
-        ? <p className="muted">Goes in the wash pile after each wear.</p>
-        : <label className="check"><input type="checkbox" checked={f.wash_after} onChange={(e) => set("wash_after", e.target.checked)} />Needs washing after each wear</label>}
+      {!alwaysWashed(f.type) && (
+        <label className="check"><input type="checkbox" checked={f.wash_after} onChange={(e) => set("wash_after", e.target.checked)} />Needs washing after wearing</label>
+      )}
+      {getsDirty(f) && (
+        <label>Wears before washing
+          <select value={f.wash_every} onChange={(e) => set("wash_every", Number(e.target.value))}>
+            {Array.from({ length: 10 }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}
+          </select>
+        </label>
+      )}
+      {!item.dirty && item.wears_since > 0 && <p className="muted">Worn {item.wears_since} {item.wears_since === 1 ? "time" : "times"} since it was washed.</p>}
       {error && <p className="error" role="alert">{error}</p>}
       <button className="primary" disabled={busy}>{item.draft ? (nextDraft ? "Save and review next" : "Save to closet") : "Save"}</button>
       {item.dirty && <button type="button" disabled={busy} onClick={() => run(() => api.washed([item.id]), "/closet")}>Mark washed</button>}
+      {!item.draft && !item.dirty && <button type="button" disabled={busy} onClick={() => run(() => api.needsWash(item.id), "/closet")}>Needs washing now</button>}
       <button type="button" className="danger" disabled={busy}
         onClick={() => confirm("Delete this item and its photo? This can't be undone.") && void run(() => api.deleteItem(item.id), after)}>Delete</button>
     </form>

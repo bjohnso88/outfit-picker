@@ -223,6 +223,30 @@ export function buildOutfits(items: Item[], context: PickContext, lockedIds: num
   return { outfits: outfits.map((o) => sorted(socks ? [...o, socks] : o)), missing, notes };
 }
 
+/** What an outfit needs before it can be a favorite. */
+export const COMPLETE: ItemType[] = ["top", "bottom", "shoes"];
+
+/** The pieces that make a look. The coat and socks depend on the day. */
+export const lookIds = (outfit: Item[]) => outfit.filter((i) => i.type !== "outerwear" && i.type !== "socks").map((i) => i.id).sort((a, b) => a - b);
+
+/** The best favorite for the day with a coat and socks added, or null. Not one whose top was worn this past week. */
+export function favoriteFor(items: Item[], ctx: PickContext, lockedIds: number[], favorites: number[][], seen: string[] = []): Item[] | null {
+  const cold = warmthFor(ctx.temp) >= 4;
+  const locked = items.filter((i) => lockedIds.includes(i.id));
+  const ok = (i: Item) => locked.includes(i) || (!i.draft && !i.dirty && formalityOk(i, ctx) && weatherOk(i, ctx));
+  const recent = (i: Item) => i.type === "top" && !locked.includes(i) && ctx.lastWorn[i.id] && daysSince(ctx.lastWorn[i.id], ctx.day) <= 7;
+  const fits = favorites.flatMap((ids) => {
+    const look = items.filter((i) => ids.includes(i.id));
+    if (look.length !== ids.length || !look.every(ok) || look.some(recent) || lookIds(locked).some((id) => !ids.includes(id))) return [];
+    const add = (type: ItemType) => locked.find((i) => i.type === type) ?? candidates(items, type, ctx).find((i) => !look.some((l) => clashes(l, i)));
+    const coat = cold || ctx.wet ? add("outerwear") : locked.find((i) => i.type === "outerwear");
+    if (cold && !coat) return [];
+    const outfit = sorted([...look, coat, add("socks")].filter((i) => i !== undefined));
+    return seen.includes(outfitKey(outfit)) ? [] : [{ outfit, score: outfitScore(outfit, ctx) }];
+  });
+  return fits.sort((a, b) => a.score - b.score)[0]?.outfit ?? null;
+}
+
 /** Other pieces that could take one item's place while everything else stays put, best first. */
 export function swapsFor(items: Item[], outfit: Item[], out: Item, ctx: PickContext): Item[] {
   const rest = outfit.filter((i) => i.id !== out.id);
