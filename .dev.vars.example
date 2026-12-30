@@ -1,0 +1,3 @@
+# Placeholders only. `npm run dev` writes the real .dev.vars from Infisical.
+API_KEY=replace-with-a-long-random-login-key
+ANTHROPIC_API_KEY=replace-with-your-claude-api-key

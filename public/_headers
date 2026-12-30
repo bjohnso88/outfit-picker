@@ -1,0 +1,2 @@
+/demo/*
+  Content-Security-Policy: connect-src 'none'

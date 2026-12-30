@@ -1,0 +1,39 @@
+{
+  "name": "outfit-picker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "npm run secrets:pull && npm run db:migrate:local && vite dev",
+    "build": "vite build",
+    "deploy": "vite build && infisical export --env=prod --format=json | jq 'map({key, value}) | from_entries' | wrangler deploy --secrets-file /dev/stdin",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.web.json",
+    "types": "wrangler types",
+    "db:migrate:local": "wrangler d1 migrations apply outfit-picker --local",
+    "db:migrate:remote": "wrangler d1 migrations apply outfit-picker --remote",
+    "secrets:pull": "infisical export --env=dev --format=dotenv > .dev.vars.tmp && mv .dev.vars.tmp .dev.vars"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "hono": "^5.0.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^1.72.4",
+    "@cloudflare/vitest-plugin": "^1.13.2",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.177.0"
+  },
+  "allowScripts": {
+    "workerd@1.20261217.1": true,
+    "esbuild@0.28.2": true
+  }
+}

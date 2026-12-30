@@ -1,0 +1,50 @@
+export const TYPES = ["top", "bottom", "layer", "outerwear", "shoes", "socks", "accessory"] as const;
+export const COLORS = ["black", "white", "cream", "grey", "navy", "blue", "light blue", "green", "olive", "brown", "tan", "red", "burgundy", "pink", "orange", "yellow", "purple", "multicolor"] as const;
+export const PATTERNS = ["solid", "striped", "checked", "plaid", "graphic", "textured", "other"] as const;
+export const FITS = ["slim", "regular", "relaxed", "oversized"] as const;
+export const WARMTH = ["Hot days", "Warm", "Mild", "Cool", "Deep cold"] as const;
+export const FORMALITY = ["Lounging", "Casual", "Smart casual", "Business", "Formal"] as const;
+
+export type ItemType = (typeof TYPES)[number];
+
+/** What AI suggests and the review form edits. */
+export interface ItemFields {
+  name: string;
+  type: ItemType;
+  color: (typeof COLORS)[number];
+  color2: (typeof COLORS)[number] | null;
+  pattern: (typeof PATTERNS)[number];
+  warmth: number;
+  formality: number;
+  fit: (typeof FITS)[number] | null;
+  waterproof: boolean;
+  wash_after: boolean;
+}
+
+/** Drafts may have blanks; saved items never do (except color2 and fit). */
+export type Item = { [K in keyof ItemFields]: ItemFields[K] | null } & {
+  id: number;
+  photo_key: string;
+  draft: boolean;
+  dirty: boolean;
+  name: string;
+  waterproof: boolean;
+  wash_after: boolean;
+};
+
+export interface Wear {
+  id: number;
+  worn_on: string;
+  item_ids: number[];
+}
+
+export interface Settings {
+  ai_cap_cents: number;
+  ai_spent_cents: number;
+}
+
+const ALWAYS_WASH: readonly ItemType[] = ["top", "bottom", "layer", "socks"];
+
+/** Tops, bottoms, layers and socks always need a wash; anything else only if its box is checked. */
+export const alwaysWashed = (type: ItemType | null) => type !== null && ALWAYS_WASH.includes(type);
+export const dirtyAfterWear = (item: Pick<Item, "type" | "wash_after">) => alwaysWashed(item.type) || item.wash_after;
