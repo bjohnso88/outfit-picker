@@ -1,0 +1,272 @@
+import { env } from "cloudflare:workers";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Item } from "../src/shared/items";
+import type { Today } from "../src/shared/picks";
+import { morningPush } from "../src/worker/today";
+import { addItem, aiReply, api, listItems, mockNet, reset, signIn } from "./helpers";
+
+const PLACE = { name: "Testville", lat: 12.3456, lon: -65.4321, tz: "America/New_York" };
+const forecast = (feels = 55, wet = false) => Response.json({
+  current: { temperature_2m: 57.4, weather_code: wet ? 61 : 2 },
+  hourly: { time: Array(24).fill("t"), apparent_temperature: Array(24).fill(feels), precipitation_probability: Array(24).fill(wet ? 90 : 0), weather_code: Array(24).fill(wet ? 61 : 2) },
+  daily: { temperature_2m_max: [61], temperature_2m_min: [44] },
+});
+
+let rank: () => Response;
+let weather: () => Response;
+let aiBodies: string[];
+let weatherUrls: string[];
+let pushes: number;
+let c: Record<"tee" | "polo" | "jeans" | "chinos" | "sneakers" | "boots", Item>;
+
+beforeEach(async () => {
+  await reset();
+  await signIn();
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  mockNet({ "api.anthropic.com": () => aiReply() });
+  c = {
+    tee: await addItem({ name: "White tee", color: "white", warmth: 3, formality: 2 }), polo: await addItem({ name: "Navy polo", warmth: 3 }),
+    jeans: await addItem({ name: "Jeans", type: "bottom", color: "navy", warmth: 3, formality: 2 }), chinos: await addItem({ name: "Chinos", type: "bottom", color: "tan", warmth: 3 }),
+    sneakers: await addItem({ name: "Sneakers", type: "shoes", color: "white", warmth: 3 }), boots: await addItem({ name: "Boots", type: "shoes", color: "brown", warmth: 3 }),
+  };
+  vi.mocked(fetch).mockRestore();
+  rank = () => aiReply({ ranked: [{ outfit: 2, reason: "Second one is sharpest." }, { outfit: 1, reason: "Easy and clean." }, { outfit: 3, reason: "Solid backup." }] });
+  weather = () => forecast();
+  [aiBodies, weatherUrls, pushes] = [[], [], 0];
+  mockNet({
+    "api.anthropic.com": async (req) => { aiBodies.push(await req.text()); return rank(); },
+    "api.open-meteo.com": (req) => { weatherUrls.push(req.url); return weather(); },
+    "push.example.com": () => { pushes++; return new Response(null, { status: 201 }); },
+  });
+  await api("/api/settings", "PUT", { place: PLACE });
+});
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+
+const call = async (path: string, body: unknown = {}) => {
+  const res = await api(`/api/today${path}`, "POST", body);
+  return { status: res.status, body: await res.json<Today & { message: string }>() };
+};
+const today = async () => (await api("/api/today")).json<Today>();
+const pick = async (body: unknown = {}) => (await call("/pick", body)).body.pick!;
+const ids = (p: Today["pick"]) => p!.options[p!.index].item_ids;
+
+describe("the daily pick", () => {
+  it("uses the forecast, and AI's order and reasons", async () => {
+    const p = await pick();
+    expect(p.by).toBe("ai");
+    expect(p.options.map((o) => o.reason)).toEqual(["Second one is sharpest.", "Easy and clean.", "Solid backup."]);
+    expect(p.temp).toBe(55);
+    expect((await today()).pick).toEqual(p);
+    expect((await today()).weather).toMatchObject({ now: 57, high: 61, low: 44, feels: 55, wet: false, place: "Testville" });
+  });
+
+  it.each([
+    ["is down", () => new Response("{}", { status: 500 })],
+    ["returns nonsense", () => aiReply({ hello: 1 })],
+    ["names outfits that don't exist", () => aiReply({ ranked: [{ outfit: 99, reason: "x" }, { outfit: 0, reason: "y" }, { outfit: -1, reason: "z" }] })],
+  ])("still returns 3 outfits with reasons when AI %s", async (_, reply) => {
+    rank = reply;
+    const p = await pick();
+    expect(p.by).toBe("rules");
+    expect(p.options).toHaveLength(3);
+    for (const o of p.options) expect(o.reason).toContain("mild day");
+  });
+
+  it("fills in from the rules when AI ranks too few or repeats itself", async () => {
+    rank = () => aiReply({ ranked: [{ outfit: 1, reason: "Great." }, { outfit: 1, reason: "Great again." }] });
+    const p = await pick();
+    expect(p.options).toHaveLength(3);
+    expect(new Set(p.options.map((o) => o.item_ids.join())).size).toBe(3);
+  });
+
+  it("works without AI at the spending cap", async () => {
+    await api("/api/settings", "PUT", { ai_cap_cents: 0 });
+    expect(await pick()).toMatchObject({ by: "rules" });
+    expect(aiBodies).toEqual([]);
+  });
+
+  it("asks for a temperature when there's no forecast, then uses it", async () => {
+    weather = () => new Response("", { status: 503 });
+    expect((await today()).weather).toBeNull();
+    expect(await call("/pick")).toMatchObject({ status: 409, body: { message: expect.stringContaining("temperature") } });
+    expect((await pick({ weather: { temp: 60, wet: false } })).options).toHaveLength(3);
+  });
+
+  it("says what's missing and doesn't pay AI to hear it", async () => {
+    await api("/api/wears", "POST", { worn_on: "2026-01-01", item_ids: [c.jeans.id, c.chinos.id] });
+    expect(await pick()).toMatchObject({ options: [], missing: ["All your bottoms need washing."] });
+    expect(aiBodies).toEqual([]);
+  });
+
+  it("dresses lighter for someone who runs warm", async () => {
+    await api("/api/settings", "PUT", { runs: 1 });
+    expect((await pick()).temp).toBe(63);
+  });
+});
+
+describe("plans", () => {
+  it("set the dress level, but their names never go to AI", async () => {
+    await api("/api/settings", "PUT", { style: "Old-school prep" });
+    expect((await call("/events", { title: "Dinner with Alexandra", start: "18:30" })).body).toMatchObject({ formality: 3, events: [{ title: "Dinner with Alexandra", start: "18:30" }] });
+    expect((await pick()).formality).toBe(3);
+    expect(aiBodies[0]).toContain("Old-school prep");
+    expect(aiBodies[0]).not.toContain("Alexandra");
+    expect(aiBodies[0]).not.toContain("Testville");
+  });
+
+  it("can be removed, and refuse bad input", async () => {
+    const { events } = (await call("/events", { title: "Gym", start: null })).body;
+    expect((await (await api(`/api/today/events/${events[0].id}`, "DELETE")).json<Today>()).events).toEqual([]);
+    expect((await call("/events", { title: " ", start: null })).status).toBe(400);
+    expect((await call("/events", { title: "x", start: "25:00" })).status).toBe(400);
+  });
+});
+
+describe("build around this", () => {
+  it("keeps what I'm wearing in all three outfits, even from the wash pile", async () => {
+    await api("/api/wears", "POST", { worn_on: "2026-01-01", item_ids: [c.polo.id] });
+    const p = await pick({ locked: [c.polo.id] });
+    expect(p.options).toHaveLength(3);
+    for (const o of p.options) {
+      expect(o.item_ids).toContain(c.polo.id);
+      expect(o.item_ids).not.toContain(c.tee.id);
+    }
+    expect((await today()).pick!.options).toHaveLength(3);
+  });
+
+  it("refuses items that aren't in the closet", async () => {
+    expect((await call("/pick", { locked: [99999] })).status).toBe(409);
+  });
+});
+
+describe("changing the outfit", () => {
+  it("swaps one piece, leaves the rest, and keeps offering new ones", async () => {
+    const third = await addThirdShoes();
+    const before = ids(await pick());
+    const shoes = [c.sneakers.id, c.boots.id, third.id];
+    const first = before.find((id) => shoes.includes(id))!;
+    const seen = [first];
+    for (let n = 0; n < 3; n++) {
+      const after = ids((await call("/swap", { item_id: seen.at(-1) })).body.pick);
+      expect(after.filter((id) => !shoes.includes(id))).toEqual(before.filter((id) => !shoes.includes(id)));
+      seen.push(after.find((id) => shoes.includes(id))!);
+    }
+    expect(new Set(seen.slice(0, 3))).toEqual(new Set(shoes));
+    expect(seen[3]).not.toBe(seen[2]);
+  });
+  async function addThirdShoes() {
+    const ai = rank;
+    rank = () => aiReply();
+    const item = await addItem({ name: "Loafers", type: "shoes", color: "black", warmth: 3 });
+    rank = ai;
+    return item;
+  }
+
+  it("won't swap a locked piece until it's unlocked", async () => {
+    const [id] = ids(await pick());
+    expect((await call("/lock", { item_id: id })).body.pick!.locked).toEqual([id]);
+    expect(await call("/swap", { item_id: id })).toMatchObject({ status: 409, body: { message: expect.stringContaining("locked") } });
+    expect((await call("/lock", { item_id: id })).body.pick!.locked).toEqual([]);
+    expect((await call("/swap", { item_id: id })).status).toBe(200);
+  });
+
+  it("explains when there's nothing to swap in", async () => {
+    await api("/api/wears", "POST", { worn_on: "2026-01-01", item_ids: [c.jeans.id] });
+    await pick();
+    expect(await call("/swap", { item_id: c.chinos.id })).toMatchObject({ status: 409, body: { message: expect.stringContaining("Nothing else clean") } });
+  });
+
+  it("switches between outfits, and refuses ones that aren't there", async () => {
+    await pick();
+    expect((await call("/choose", { index: 2 })).body.pick!.index).toBe(2);
+    expect((await call("/choose", { index: 7 })).status).toBe(409);
+    expect((await today()).pick!.index).toBe(2);
+  });
+
+  it("drops outfits whose clothes went in the wash after they were picked", async () => {
+    const p = await pick();
+    const [gone] = ids(p).filter((id) => id === c.tee.id || id === c.polo.id);
+    await api("/api/wears", "POST", { worn_on: "2026-01-01", item_ids: [gone] });
+    const left = (await today()).pick;
+    for (const o of left?.options ?? []) expect(o.item_ids).not.toContain(gone);
+  });
+});
+
+describe("wore it", () => {
+  it("logs once however many times it's tapped, and marks laundry", async () => {
+    const outfit = ids(await pick());
+    const taps = await Promise.all([call("/wore"), call("/wore"), call("/wore")]);
+    for (const t of taps) expect(t.body.pick!.worn).toBe(true);
+    const log = await (await api("/api/wears")).json<{ item_ids: number[] }[]>();
+    expect(log).toHaveLength(1);
+    expect(log[0].item_ids.sort()).toEqual([...outfit].sort());
+    const dirty = (await listItems()).filter((i) => i.dirty);
+    expect(dirty.map((i) => i.type).sort()).toEqual(["bottom", "top"]);
+    expect((await today()).pick).toMatchObject({ worn: true });
+  });
+});
+
+describe("location", () => {
+  it("is rounded before it's stored or sent anywhere", async () => {
+    await today();
+    const url = new URL(weatherUrls[0]);
+    expect([url.searchParams.get("latitude"), url.searchParams.get("longitude")]).toEqual(["12.3", "-65.4"]);
+    expect(await env.DB.prepare("SELECT v FROM settings WHERE k = 'place'").first("v")).not.toContain("12.34");
+  });
+
+  it("reuses a recent forecast", async () => {
+    await today();
+    await today();
+    expect(weatherUrls).toHaveLength(1);
+  });
+});
+
+describe("morning notification", () => {
+  const at = (iso: string) => vi.useFakeTimers({ now: new Date(iso), toFake: ["Date"] });
+  async function subscribe() {
+    const pair = (await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"])) as CryptoKeyPair;
+    const b64 = (b: ArrayBuffer | Uint8Array) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    const p256dh = b64((await crypto.subtle.exportKey("raw", pair.publicKey)) as ArrayBuffer);
+    const res = await api("/api/settings/push", "POST", { endpoint: "https://push.example.com/abc", keys: { p256dh, auth: b64(crypto.getRandomValues(new Uint8Array(16))) } });
+    expect(res.status).toBe(204);
+    const vapid = (await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign"])) as CryptoKeyPair;
+    const jwk = (await crypto.subtle.exportKey("jwk", vapid.privateKey)) as JsonWebKey;
+    return { ...env, VAPID_PUBLIC_KEY: b64((await crypto.subtle.exportKey("raw", vapid.publicKey)) as ArrayBuffer), VAPID_PRIVATE_KEY: jwk.d! } as Env;
+  }
+
+  it("is off by default", async () => {
+    await morningPush(await subscribe());
+    expect(pushes).toBe(0);
+  });
+
+  it("goes out once a day at the local time I chose, with a fresh pick", async () => {
+    const e = await subscribe();
+    await api("/api/settings", "PUT", { push_time: "07:00" });
+    at("2026-06-15T10:45:00Z"); // 6:45 in New York
+    await morningPush(e);
+    expect(pushes).toBe(0);
+    at("2026-06-15T11:00:00Z");
+    await Promise.all([morningPush(e), morningPush(e)]);
+    at("2026-06-15T11:15:00Z");
+    await morningPush(e);
+    expect(pushes).toBe(1);
+    expect(await env.DB.prepare("SELECT count(*) AS n FROM picks WHERE day = '2026-06-15'").first("n")).toBe(1);
+    at("2026-06-16T11:00:00Z");
+    await morningPush(e);
+    expect(pushes).toBe(2);
+  });
+
+  it("tries again later if the forecast was down", async () => {
+    const e = await subscribe();
+    await api("/api/settings", "PUT", { push_time: "07:00" });
+    const ok = weather;
+    weather = () => new Response("", { status: 503 });
+    at("2026-06-15T11:00:00Z");
+    await morningPush(e);
+    expect(pushes).toBe(0);
+    weather = ok;
+    at("2026-06-15T11:15:00Z");
+    await morningPush(e);
+    expect(pushes).toBe(1);
+  });
+});

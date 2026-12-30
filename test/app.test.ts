@@ -19,7 +19,8 @@ describe("login", () => {
     const routes: [string, string][] = [
       ["GET", "/api/items"], ["POST", "/api/items"], ["PUT", `/api/items/${item.id}`], ["DELETE", `/api/items/${item.id}`], ["POST", "/api/items/washed"],
       ["GET", "/api/wears"], ["POST", "/api/wears"], ["DELETE", "/api/wears/1"], ["GET", "/api/settings"], ["PUT", "/api/settings"],
-      ["GET", `/api/photos/${item.photo_key}`], ["POST", "/api/logout"], ["GET", "/api/anything-else"],
+      ["GET", `/api/photos/${item.photo_key}`], ["POST", "/api/logout"], ["GET", "/api/today"], ["POST", "/api/today/pick"], ["POST", "/api/today/choose"], ["POST", "/api/today/swap"], ["POST", "/api/today/lock"], ["POST", "/api/today/wore"],
+      ["POST", "/api/today/events"], ["DELETE", "/api/today/events/1"], ["GET", "/api/settings/places?q=x"], ["POST", "/api/settings/push"], ["POST", "/api/settings/push/test"], ["GET", "/api/anything-else"],
     ];
     for (const [method, path] of routes) {
       expect((await send(path, { method })).status, `${method} ${path}`).toBe(401);
@@ -103,7 +104,7 @@ describe("AI spending cap", () => {
   it("records the real cost", async () => {
     await upload();
     expect(await spent()).toBe(1000 * 0.1 + 200 * 0.5);
-    expect(await (await api("/api/settings")).json<Settings>()).toEqual({ ai_cap_cents: 200, ai_spent_cents: 0.02 });
+    expect(await (await api("/api/settings")).json<Settings>()).toMatchObject({ ai_cap_cents: 200, ai_spent_cents: 0.02 });
   });
 
   it("makes no AI call when the cap is $0", async () => {

@@ -20,4 +20,29 @@ export const idsSchema = z.array(z.number().int().positive()).min(1).max(100).tr
 
 export const wearSchema = z.object({ worn_on: z.iso.date(), item_ids: idsSchema });
 
-export const settingsSchema = z.object({ ai_cap_cents: z.number().int().min(0).max(10_000) });
+const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+
+export const settingsSchema = z.object({
+  ai_cap_cents: z.number().int().min(0).max(10_000),
+  style: z.string().trim().max(1000),
+  runs: z.number().int().min(-1).max(1),
+  place: z.object({ name: z.string().min(1).max(100), lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180), tz: z.string().max(60) }),
+  push_time: clock.nullable(),
+}).partial();
+
+export const pickSchema = z.object({
+  locked: z.array(z.number().int().positive()).max(10).default([]),
+  formality: z.number().int().min(1).max(5).nullish(),
+  /** Set by hand when there's no forecast. */
+  weather: z.object({ temp: z.number().min(-60).max(130), wet: z.boolean() }).nullish(),
+});
+
+export const eventSchema = z.object({ title: z.string().trim().min(1).max(120), start: clock.nullable() });
+
+export const subSchema = z.object({
+  endpoint: z.url({ protocol: /^https$/ }).max(1000),
+  keys: z.object({ p256dh: z.string().max(200), auth: z.string().max(100) }),
+});
+
+/** AI may only point at outfits by number, so it can't add clothes. */
+export const rankingSchema = z.object({ ranked: z.array(z.object({ outfit: z.number().int(), reason: z.string() })) });

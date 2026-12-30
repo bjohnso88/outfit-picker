@@ -21,6 +21,9 @@
     { "binding": "PHOTOS", "bucket_name": "outfit-picker-photos" }
   ],
 
+  // Checks every 15 minutes whether it's time for the morning notification.
+  "triggers": { "crons": ["*/15 * * * *"] },
+
   "routes": [{ "pattern": "outfitpicker.bixjohnson.com", "custom_domain": true }],
   // One address only: no copies of the private app on workers.dev or preview URLs.
   "workers_dev": false,
@@ -28,5 +31,5 @@
   "observability": { "enabled": true },
 
   // Values live in Infisical, never in this repo.
-  "secrets": { "required": ["API_KEY", "ANTHROPIC_API_KEY"] }
+  "secrets": { "required": ["API_KEY", "ANTHROPIC_API_KEY", "VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY"] }
 }

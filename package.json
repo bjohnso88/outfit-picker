@@ -10,6 +10,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.web.json",
     "types": "wrangler types",
+    "vapid": "node scripts/vapid.mjs",
     "db:migrate:local": "wrangler d1 migrations apply outfit-picker --local",
     "db:migrate:remote": "wrangler d1 migrations apply outfit-picker --remote",
     "secrets:pull": "infisical export --env=dev --format=dotenv > .dev.vars.tmp && mv .dev.vars.tmp .dev.vars"
