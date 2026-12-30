@@ -162,7 +162,7 @@ describe("changing the outfit", () => {
     const first = before.find((id) => shoes.includes(id))!;
     const seen = [first];
     for (let n = 0; n < 3; n++) {
-      const after = ids((await call("/swap", { item_id: seen.at(-1) })).body.pick);
+      const after = ids((await call("/command", { do: "swap", item_id: seen.at(-1) })).body.pick);
       expect(after.filter((id) => !shoes.includes(id))).toEqual(before.filter((id) => !shoes.includes(id)));
       seen.push(after.find((id) => shoes.includes(id))!);
     }
@@ -179,22 +179,22 @@ describe("changing the outfit", () => {
 
   it("won't swap a locked piece until it's unlocked", async () => {
     const [id] = ids(await pick());
-    expect((await call("/lock", { item_id: id })).body.pick!.locked).toEqual([id]);
-    expect(await call("/swap", { item_id: id })).toMatchObject({ status: 409, body: { message: expect.stringContaining("locked") } });
-    expect((await call("/lock", { item_id: id })).body.pick!.locked).toEqual([]);
-    expect((await call("/swap", { item_id: id })).status).toBe(200);
+    expect((await call("/command", { do: "lock", item_id: id })).body.pick!.locked).toEqual([id]);
+    expect(await call("/command", { do: "swap", item_id: id })).toMatchObject({ status: 409, body: { message: expect.stringContaining("locked") } });
+    expect((await call("/command", { do: "lock", item_id: id })).body.pick!.locked).toEqual([]);
+    expect((await call("/command", { do: "swap", item_id: id })).status).toBe(200);
   });
 
   it("explains when there's nothing to swap in", async () => {
     await api("/api/wears", "POST", { worn_on: "2026-01-01", item_ids: [c.jeans.id] });
     await pick();
-    expect(await call("/swap", { item_id: c.chinos.id })).toMatchObject({ status: 409, body: { message: expect.stringContaining("Nothing else clean") } });
+    expect(await call("/command", { do: "swap", item_id: c.chinos.id })).toMatchObject({ status: 409, body: { message: expect.stringContaining("Nothing else clean") } });
   });
 
   it("switches between outfits, and refuses ones that aren't there", async () => {
     await pick();
-    expect((await call("/choose", { index: 2 })).body.pick!.index).toBe(2);
-    expect((await call("/choose", { index: 7 })).status).toBe(409);
+    expect((await call("/command", { do: "choose", index: 2 })).body.pick!.index).toBe(2);
+    expect((await call("/command", { do: "choose", index: 7 })).status).toBe(409);
     expect((await today()).pick!.index).toBe(2);
   });
 
@@ -210,7 +210,7 @@ describe("changing the outfit", () => {
 describe("wore it", () => {
   it("logs once however many times it's tapped, and marks laundry", async () => {
     const outfit = ids(await pick());
-    const taps = await Promise.all([call("/wore"), call("/wore"), call("/wore")]);
+    const taps = await Promise.all([call("/command", { do: "wore" }), call("/command", { do: "wore" }), call("/command", { do: "wore" })]);
     for (const t of taps) expect(t.body.pick!.worn).toBe(true);
     const log = await (await api("/api/wears")).json<{ item_ids: number[] }[]>();
     expect(log).toHaveLength(1);

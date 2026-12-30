@@ -1,9 +1,9 @@
 import { Hono, type Context } from "hono";
 import type { Today } from "../../shared/picks";
 import type { AppEnv } from "../env";
-import { eventSchema, pickSchema } from "../schema";
+import { commandSchema, eventSchema, pickSchema } from "../schema";
 import { getSettings, localNow, validTz } from "../settings";
-import { choose, getToday, makePick, PickError, swap, toggleLock, wore } from "../today";
+import { getToday, makePick, PickError, runCommand } from "../today";
 
 export const today = new Hono<AppEnv>();
 
@@ -15,11 +15,6 @@ async function reply(c: Context<AppEnv>, action: Promise<Today>) {
     throw err;
   }
 }
-
-const idFrom = async (c: Context<AppEnv>, key: string) => {
-  const value = (await c.req.json<Record<string, unknown>>().catch(() => null))?.[key];
-  return Number.isInteger(value) ? (value as number) : -1;
-};
 
 today.get("/", async (c) => {
   // Until a location is set, the phone's time zone decides what "today" is.
@@ -33,10 +28,12 @@ today.post("/pick", async (c) => {
   if (!parsed.success) return c.json({ error: "invalid", message: "Couldn't read that request." }, 400);
   return reply(c, makePick(c.env, parsed.data));
 });
-today.post("/choose", async (c) => reply(c, choose(c.env, await idFrom(c, "index"))));
-today.post("/lock", async (c) => reply(c, toggleLock(c.env, await idFrom(c, "item_id"))));
-today.post("/swap", async (c) => reply(c, swap(c.env, await idFrom(c, "item_id"))));
-today.post("/wore", async (c) => reply(c, wore(c.env)));
+
+today.post("/command", async (c) => {
+  const parsed = commandSchema.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: "invalid", message: "Couldn't read that request." }, 400);
+  return reply(c, runCommand(c.env, parsed.data));
+});
 
 today.post("/events", async (c) => {
   const parsed = eventSchema.safeParse(await c.req.json().catch(() => null));
