@@ -1,7 +1,7 @@
 # Outfit Picker
 
 A private closet app: photograph your clothes, get a daily outfit from what's clean, and track what needs washing.
-A smart mirror display comes next.
+A screen behind two-way glass can show the outfit, with your phone as the remote. See [mirror setup](docs/mirror-setup.md).
 
 - Public demo, with a made-up closet: https://outfitpicker.bixjohnson.com/demo/
 - The app itself needs a login key.
@@ -17,7 +17,9 @@ This repo is public. No real closet data, photos, or keys belong in it.
 | `src/shared/items.ts` | Clothing fields and the "what gets dirty" rule |
 | `src/shared/rules.ts` | The picking rules. They work without AI, which only ranks and explains the results |
 | `src/worker/today.ts` | The daily pick: weather, plans, locking, swapping, and the morning notification |
-| `src/web/` | The home-screen web app |
+| `src/shared/commands.ts` | Every remote action, in one list, so voice or gestures can send the same ones later |
+| `src/worker/mirror.ts` | What the mirror may see, and the live connection that updates it |
+| `src/web/` | The home-screen web app, and the mirror page in `src/web/mirror/` |
 | `public/demo/` | The demo: one standalone page that is blocked from making network requests |
 | `migrations/` | Database setup |
 
@@ -31,6 +33,8 @@ npm run dev        # pulls dev keys, sets up the local database, starts the app
 npm test
 npm run typecheck
 ```
+
+To test removing a mirror, use `npm run build && npx wrangler dev`. Under `vite preview` the removed mirror's open connection wasn't dropped.
 
 ## Releasing
 
