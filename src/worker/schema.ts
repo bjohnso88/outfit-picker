@@ -61,3 +61,16 @@ export const commandSchema = z.discriminatedUnion("do", [
 
 /** Six digits, however they were typed: "123 456" is fine. */
 export const codeSchema = z.string().transform((s) => s.replace(/\D/g, "")).pipe(z.string().length(6));
+
+export const photoKeySchema = z.object({ key: z.string().max(60) });
+
+/** The parts of Gemini's reply the app uses. */
+export const pictureSchema = z.object({
+  steps: z.array(z.object({ type: z.string(), content: z.array(z.object({ type: z.string(), data: z.string().optional() })).default([]) })),
+  usage: z.object({
+    total_input_tokens: z.number(),
+    total_output_tokens: z.number(),
+    total_thought_tokens: z.number().default(0),
+    output_tokens_by_modality: z.array(z.object({ modality: z.string(), tokens: z.number() })),
+  }),
+});

@@ -17,7 +17,7 @@ html:has(.mirror), body:has(.mirror) { background: #000; height: 100%; overflow:
 .mirror .side { display: flex; flex-direction: column; justify-content: flex-end; gap: calc(3 * var(--u)); min-height: 0; }
 .mirror .right { align-items: flex-end; text-align: right; }
 .mirror figure { margin: 0; width: calc(21 * var(--u)); }
-.mirror img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: calc(2 * var(--u)); background: #111; }
+.mirror img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: calc(2 * var(--u)); background: #545454; }
 .mirror figcaption { margin-top: calc(1 * var(--u)); font-size: calc(2.6 * var(--u)); line-height: 1.2; }
 
 .mirror footer { display: grid; gap: calc(1.5 * var(--u)); }

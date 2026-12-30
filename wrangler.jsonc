@@ -35,5 +35,5 @@
   "observability": { "enabled": true },
 
   // Values live in Infisical, never in this repo.
-  "secrets": { "required": ["API_KEY", "ANTHROPIC_API_KEY", "VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY"] }
+  "secrets": { "required": ["API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY", "VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY"] }
 }

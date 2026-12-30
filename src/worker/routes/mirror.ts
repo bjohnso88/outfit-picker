@@ -77,12 +77,12 @@ mirror.get("/live", (c) => {
   return mirrorHub(c.env).fetch(new Request(c.req.raw, { headers }));
 });
 
-mirror.get("/photos/:key{[0-9a-f-]{36}\\.jpg}", async (c) => {
+mirror.get("/photos/:key{[0-9a-f-]{36}\\.(?:jpg|png)}", async (c) => {
   const key = c.req.param("key");
   const showing = (await mirrorView(c.env)).outfit?.items.some((i) => i.photo_key === key);
   const photo = showing ? await c.env.PHOTOS.get(key) : null;
   if (!photo) return c.json({ error: "not_found" }, 404);
-  return c.body(photo.body, 200, { "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=86400", "X-Content-Type-Options": "nosniff" });
+  return c.body(photo.body, 200, { "Content-Type": photo.httpMetadata?.contentType ?? "image/jpeg", "Cache-Control": "private, max-age=86400", "X-Content-Type-Options": "nosniff" });
 });
 
 // ---------- used by the phone ----------

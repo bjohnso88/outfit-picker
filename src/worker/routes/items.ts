@@ -1,8 +1,8 @@
 import { Hono } from "hono";
 import type { Item } from "../../shared/items";
-import { suggestItem } from "../ai";
+import { storePicture, suggestItem } from "../ai";
 import type { AppEnv } from "../env";
-import { idsSchema, itemSchema } from "../schema";
+import { idsSchema, itemSchema, photoKeySchema } from "../schema";
 
 const MAX_PHOTO = 3_000_000;
 
@@ -35,7 +35,7 @@ items.post("/", async (c) => {
 
   const key = `${crypto.randomUUID()}.jpg`;
   await c.env.PHOTOS.put(key, photo, { httpMetadata: { contentType: "image/jpeg" } });
-  const id = (await c.env.DB.prepare("INSERT INTO items (photo_key) VALUES (?) RETURNING id").bind(key).first<number>("id"))!;
+  const id = (await c.env.DB.prepare("INSERT INTO items (photo_key, original_key) VALUES (?1, ?1) RETURNING id").bind(key).first<number>("id"))!;
 
   const ai = await suggestItem(c.env, photo);
   if (ai.ok) {
@@ -72,9 +72,44 @@ items.put("/:id{[0-9]+}", async (c) => {
   return item ? c.json(item) : c.json({ error: "not_found", message: "That item is gone." }, 404);
 });
 
+const pictures = (i: Pick<Item, "photo_key" | "original_key" | "store_key">) => new Set([i.original_key, i.photo_key, i.store_key].filter((k) => k !== null));
+
+/** Makes a new store-style picture. It isn't shown anywhere until it's chosen. */
+items.post("/:id{[0-9]+}/picture", async (c) => {
+  const id = Number(c.req.param("id"));
+  const item = await getItem(c.env.DB, id);
+  const photo = item && await c.env.PHOTOS.get(item.original_key);
+  if (!photo) return c.json({ error: "not_found", message: "That item is gone." }, 404);
+  const made = await storePicture(c.env, new Uint8Array(await photo.arrayBuffer()));
+  if (!made.ok) return c.json({ error: "no_picture", message: made.message }, 502);
+
+  // shortcut: Gemini only makes see-through pictures as full-size PNGs, shrink them if the closet loads slowly.
+  const key = `${crypto.randomUUID()}.png`;
+  await c.env.PHOTOS.put(key, made.png, { httpMetadata: { contentType: "image/png" } });
+  const saved = await c.env.DB.prepare("UPDATE items SET store_key = ?1 WHERE id = ?2 AND store_key IS ?3").bind(key, id, item.store_key).run();
+  const now = await getItem(c.env.DB, id);
+  // Lost a race with a delete or another try, or replaced a picture nobody chose.
+  const unused = saved.meta.changes ? item.store_key : key;
+  if (unused && !(now && pictures(now).has(unused))) await c.env.PHOTOS.delete(unused);
+  return now ? c.json(now) : c.json({ error: "not_found", message: "That item is gone." }, 404);
+});
+
+/** Chooses which of the item's own pictures to show everywhere. */
+items.put("/:id{[0-9]+}/picture", async (c) => {
+  const id = Number(c.req.param("id"));
+  const parsed = photoKeySchema.safeParse(await c.req.json().catch(() => null));
+  const item = await getItem(c.env.DB, id);
+  if (!item) return c.json({ error: "not_found", message: "That item is gone." }, 404);
+  const chosen = parsed.success && await c.env.DB.prepare("UPDATE items SET photo_key = ?1 WHERE id = ?2 AND ?1 IN (photo_key, original_key, store_key)").bind(parsed.data.key, id).run();
+  if (!chosen || !chosen.meta.changes) return c.json({ error: "invalid", message: "That picture is gone. Reload and choose again." }, 400);
+  const now = await getItem(c.env.DB, id);
+  if (now && !pictures(now).has(item.photo_key)) await c.env.PHOTOS.delete(item.photo_key);
+  return c.json(now);
+});
+
 items.delete("/:id{[0-9]+}", async (c) => {
-  const key = await c.env.DB.prepare("DELETE FROM items WHERE id = ? RETURNING photo_key").bind(Number(c.req.param("id"))).first<string>("photo_key");
-  if (!key) return c.json({ error: "not_found", message: "That item is gone." }, 404);
-  await c.env.PHOTOS.delete(key);
+  const gone = await c.env.DB.prepare("DELETE FROM items WHERE id = ? RETURNING photo_key, original_key, store_key").bind(Number(c.req.param("id"))).first<Pick<Item, "photo_key" | "original_key" | "store_key">>();
+  if (!gone) return c.json({ error: "not_found", message: "That item is gone." }, 404);
+  await c.env.PHOTOS.delete([...pictures(gone)]);
   return c.body(null, 204);
 });

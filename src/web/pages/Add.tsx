@@ -17,8 +17,10 @@ export function Add({ drafts, reload }: { drafts: Item[]; reload: () => Promise<
     const worker = async () => {
       for (let file = queue.shift(); file; file = queue.shift()) {
         try {
-          const { ai_message } = await api.addPhoto(await prepareImage(file));
+          const { item, ai_message } = await api.addPhoto(await prepareImage(file));
           if (ai_message) found.add(ai_message);
+          // The photo is already saved, so a failed picture only loses the picture.
+          await api.makePicture(item.id).catch((err: Error) => found.add(err.message));
         } catch (err) {
           found.add(`${file.name} wasn't added. ${(err as Error).message}`);
         }
@@ -34,7 +36,7 @@ export function Add({ drafts, reload }: { drafts: Item[]; reload: () => Promise<
   return (
     <>
       <h1>Add clothes</h1>
-      <p className="muted">One item per photo, laid flat or on a hanger. Pick as many photos as you like. Each one goes to Claude, which suggests the details.</p>
+      <p className="muted">One item per photo, laid flat or on a hanger. Pick as many photos as you like. Each one goes to Claude, which suggests the details, and to Google's Gemini, which makes a clean store-style picture for about 4 cents.</p>
       <label className={progress ? "button primary disabled" : "button primary"}>
         {progress ? `Adding ${progress.done} of ${progress.total}…` : "Choose photos"}
         <input type="file" accept="image/*" multiple className="visually-hidden" disabled={!!progress}

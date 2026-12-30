@@ -1,6 +1,8 @@
 # Placeholders only. `npm run dev` writes the real .dev.vars from Infisical.
 API_KEY=replace-with-a-long-random-login-key
 ANTHROPIC_API_KEY=replace-with-your-claude-api-key
+# For store-style pictures.
+GEMINI_API_KEY=replace-with-your-gemini-api-key
 # For notifications. `npm run vapid` makes a pair.
 VAPID_PUBLIC_KEY=replace-with-public-key
 VAPID_PRIVATE_KEY=replace-with-private-key

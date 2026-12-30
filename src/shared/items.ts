@@ -24,7 +24,10 @@ export interface ItemFields {
 /** Drafts may have blanks; saved items never do (except color2 and fit). */
 export type Item = { [K in keyof ItemFields]: ItemFields[K] | null } & {
   id: number;
+  /** The picture shown everywhere: either the original or a store-style one. */
   photo_key: string;
+  original_key: string;
+  store_key: string | null;
   draft: boolean;
   dirty: boolean;
   name: string;
