@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { Item } from "../src/shared/items";
-import { buildOutfits, clashes, explain, formalityFor, swapsFor, type PickContext } from "../src/shared/rules";
+import { buildOutfits, clashes, explain, favoriteFor, formalityFor, swapsFor, type PickContext } from "../src/shared/rules";
 
 let nextId = 1;
 const item = (type: Item["type"], fields: Partial<Item> = {}): Item => ({
   id: nextId++, photo_key: "x", original_key: "x", store_key: null, draft: false, dirty: false, name: `${fields.color ?? "grey"} ${type}`, type, color: "grey", color2: null,
-  pattern: "solid", warmth: 3, formality: 2, fit: null, waterproof: false, wash_after: false, ...fields,
+  pattern: "solid", warmth: 3, formality: 2, fit: null, waterproof: false, wash_after: false, wash_every: 1, wears_since: 0, ...fields,
 });
 const ctx = (over: Partial<PickContext> = {}): PickContext => ({ temp: 55, wet: false, formality: 2, day: "2026-06-15", lastWorn: {}, ...over });
 const types = (outfit: Item[]) => outfit.map((i) => i.type);
@@ -231,4 +231,36 @@ it("handles a big closet", () => {
 
 it("explains an outfit in one line", () => {
   expect(explain([item("top", { name: "Navy polo" }), item("bottom", { name: "Chinos" }), item("shoes", { name: "Loafers" })], ctx())).toBe("Navy polo, Chinos and Loafers: casual and right for a mild day, with nothing you wore this past week.");
+});
+
+describe("favorites", () => {
+  const set = () => ({ polo: item("top", { color: "navy" }), jeans: item("bottom", { color: "tan" }), shoes: item("shoes", { color: "white" }), coat: item("outerwear", { color: "black", warmth: 4 }), socks: item("socks") });
+  const fav = (s: ReturnType<typeof set>, over: Partial<PickContext> = {}, locked: number[] = [], seen: string[] = []) => favoriteFor(Object.values(s), ctx(over), locked, [[s.polo.id, s.jeans.id, s.shoes.id]], seen);
+
+  it("comes back with socks, and a coat only when it's cold", () => {
+    const s = set();
+    expect(types(fav(s)!)).toEqual(["top", "bottom", "socks", "shoes"]);
+    expect(types(fav(s, { temp: 40 })!)).toEqual(["outerwear", "top", "bottom", "socks", "shoes"]);
+    expect(favoriteFor([s.polo, s.jeans, s.shoes], ctx({ temp: 40 }), [], [[s.polo.id, s.jeans.id, s.shoes.id]])).toBeNull();
+  });
+
+  it.each([
+    ["a piece is dirty", { jeans: { dirty: true } }, {}],
+    ["it's too hot for it", {}, { temp: 95 }],
+    ["the plans are too dressy", {}, { formality: 5 }],
+  ])("stays away when %s", (_, change, over) => {
+    const s = set();
+    for (const [k, v] of Object.entries(change)) Object.assign(s[k as "jeans"], v);
+    expect(fav(s, over)).toBeNull();
+  });
+
+  it("isn't repeated within a week, and respects locks and what was already shown", () => {
+    const s = set();
+    expect(fav(s, { lastWorn: { [s.polo.id]: "2026-06-10" } })).toBeNull();
+    expect(fav(s, { lastWorn: { [s.polo.id]: "2026-06-01" } })).not.toBeNull();
+    const other = item("top");
+    expect(favoriteFor([...Object.values(s), other], ctx(), [other.id], [[s.polo.id, s.jeans.id, s.shoes.id]])).toBeNull();
+    expect(fav(s, {}, [s.polo.id])).not.toBeNull();
+    expect(fav(s, {}, [], [[s.polo.id, s.jeans.id, s.shoes.id].join()])).toBeNull();
+  });
 });

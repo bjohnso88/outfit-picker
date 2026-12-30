@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { login, logoutAll, requireLogin, sameOrigin } from "./auth";
 import type { AppEnv } from "./env";
 import { mirrorHub } from "./mirror";
+import { favorites } from "./routes/favorites";
 import { items } from "./routes/items";
 import { mirror, mirrors } from "./routes/mirror";
 import { settings } from "./routes/settings";
@@ -27,6 +28,7 @@ app.use("/api/*", async (c, next) => {
 app.post("/api/logout", logoutAll);
 app.route("/api/items", items);
 app.route("/api/wears", wears);
+app.route("/api/favorites", favorites);
 app.route("/api/today", today);
 app.route("/api/settings", settings);
 app.route("/api/mirrors", mirrors);

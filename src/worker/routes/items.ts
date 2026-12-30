@@ -48,11 +48,11 @@ items.post("/", async (c) => {
   return c.json({ item: await getItem(c.env.DB, id), ai_message: ai.ok ? null : ai.message }, 201);
 });
 
-/** Marks clothes washed. */
-items.post("/washed", async (c) => {
+/** Marks clothes washed, or in need of it before they've had all their wears. */
+items.post("/:state{washed|dirty}", async (c) => {
   const ids = idsSchema.safeParse((await c.req.json<{ ids?: unknown }>().catch(() => null))?.ids);
   if (!ids.success) return c.json({ error: "invalid", message: "Pick at least one item." }, 400);
-  await c.env.DB.prepare("UPDATE items SET dirty = 0 WHERE id IN (SELECT value FROM json_each(?))").bind(JSON.stringify(ids.data)).run();
+  await c.env.DB.prepare("UPDATE items SET dirty = ?1, wears_since = iif(?1, wears_since, 0) WHERE id IN (SELECT value FROM json_each(?2))").bind(+(c.req.param("state") === "dirty"), JSON.stringify(ids.data)).run();
   return c.body(null, 204);
 });
 
@@ -66,8 +66,8 @@ items.put("/:id{[0-9]+}", async (c) => {
   }
   const f = parsed.data;
   await c.env.DB.prepare(
-    "UPDATE items SET draft = 0, name = ?, type = ?, color = ?, color2 = ?, pattern = ?, warmth = ?, formality = ?, fit = ?, waterproof = ?, wash_after = ? WHERE id = ?",
-  ).bind(f.name, f.type, f.color, f.color2, f.pattern, f.warmth, f.formality, f.fit, +f.waterproof, +f.wash_after, id).run();
+    "UPDATE items SET draft = 0, name = ?, type = ?, color = ?, color2 = ?, pattern = ?, warmth = ?, formality = ?, fit = ?, waterproof = ?, wash_after = ?, wash_every = ? WHERE id = ?",
+  ).bind(f.name, f.type, f.color, f.color2, f.pattern, f.warmth, f.formality, f.fit, +f.waterproof, +f.wash_after, f.wash_every, id).run();
   const item = await getItem(c.env.DB, id);
   return item ? c.json(item) : c.json({ error: "not_found", message: "That item is gone." }, 404);
 });
@@ -110,6 +110,7 @@ items.put("/:id{[0-9]+}/picture", async (c) => {
 items.delete("/:id{[0-9]+}", async (c) => {
   const gone = await c.env.DB.prepare("DELETE FROM items WHERE id = ? RETURNING photo_key, original_key, store_key").bind(Number(c.req.param("id"))).first<Pick<Item, "photo_key" | "original_key" | "store_key">>();
   if (!gone) return c.json({ error: "not_found", message: "That item is gone." }, 404);
+  await c.env.DB.prepare("DELETE FROM favorites WHERE EXISTS (SELECT 1 FROM json_each(item_ids) WHERE value = ?)").bind(Number(c.req.param("id"))).run();
   await c.env.PHOTOS.delete([...pictures(gone)]);
   return c.body(null, 204);
 });

@@ -4,10 +4,12 @@ import type { Item } from "../shared/items";
 import { api, ApiError } from "./api";
 import { Add } from "./pages/Add";
 import { Closet } from "./pages/Closet";
+import { Favorites } from "./pages/Favorites";
 import { ItemEdit } from "./pages/ItemEdit";
 import { Login } from "./pages/Login";
 import { Remote } from "./pages/Remote";
 import { Settings } from "./pages/Settings";
+import { Stats } from "./pages/Stats";
 import { Today } from "./pages/Today";
 import { Worn } from "./pages/Worn";
 import "./styles.css";
@@ -48,7 +50,7 @@ function App() {
   const drafts = items.filter((i) => i.draft);
   const id = Number(/^\/item\/(\d+)$/.exec(path)?.[1]);
   const editing = items.find((i) => i.id === id);
-  const tab = editing ? (editing.draft ? "/add" : "/closet") : path;
+  const tab = editing ? (editing.draft ? "/add" : "/closet") : path === "/favorites" || path === "/stats" ? "/worn" : path;
 
   const link = (to: string, label: string) => <a href={`#${to}`} aria-current={tab === to ? "page" : undefined}>{label}</a>;
   return (
@@ -58,6 +60,8 @@ function App() {
         {editing ? <ItemEdit key={editing.id} item={editing} drafts={drafts} reload={reload} />
           : path === "/add" ? <Add drafts={drafts} reload={reload} />
           : path === "/worn" ? <Worn items={items} />
+          : path === "/favorites" ? <Favorites items={items} />
+          : path === "/stats" ? <Stats items={items.filter((i) => !i.draft)} />
           : path === "/settings" ? <Settings onSignOut={() => setSignedOut(true)} />
           : path === "/mirror" ? <Remote items={items} reload={reload} />
           : path === "/closet" ? <Closet items={items.filter((i) => !i.draft)} drafts={drafts.length} reload={reload} />

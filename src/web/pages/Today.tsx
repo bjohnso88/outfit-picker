@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { FORMALITY, WARMTH, type Item } from "../../shared/items";
 import type { Today as TodayData } from "../../shared/picks";
 import { api, photoUrl, prettyTime, type PickInput } from "../api";
+import { FavoriteButton, useFavorites } from "../favorites";
 
 /** A typical temperature for each step, for days with no forecast. */
 const TEMPS = [85, 72, 57, 40, 15];
@@ -14,6 +15,7 @@ export function Today({ items, reload }: { items: Item[]; reload: () => Promise<
   const [start, setStart] = useState("");
   const [manual, setManual] = useState<{ temp: number; wet: boolean }>({ temp: TEMPS[2], wet: false });
   const started = useRef(false);
+  const fav = useFavorites();
 
   const run = useCallback(async (label: string, action: () => Promise<TodayData>) => {
     setBusy(label);
@@ -75,7 +77,7 @@ export function Today({ items, reload }: { items: Item[]; reload: () => Promise<
           </div>
         )}
 
-      {error && <p className="error" role="alert">{error}</p>}
+      {(error || fav.error) && <p className="error" role="alert">{error || fav.error}</p>}
       {busy && <p className="muted" role="status">{busy}</p>}
 
       {pick && (
@@ -119,6 +121,7 @@ export function Today({ items, reload }: { items: Item[]; reload: () => Promise<
                     <button disabled={!!busy} onClick={() => repick({ fresh: true, formality: pick.formality })}>{pick.locked.length ? "More around these" : "New outfits"}</button>
                   </div>
                 )}
+              <FavoriteButton outfit={o.item_ids.map((id) => byId.get(id)).filter((i) => i !== undefined)} favorites={fav.favorites} run={fav.run} />
             </article>
           ) : !pick.worn && (
             <button key={n} className="other" disabled={!!busy} onClick={() => run("Switching…", () => api.command({ do: "choose", index: n }))}>

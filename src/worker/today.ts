@@ -3,9 +3,10 @@ import type { z } from "zod";
 import type { Command } from "../shared/commands";
 import { FORMALITY, type Item } from "../shared/items";
 import type { DayEvent, Option, Pick, Today } from "../shared/picks";
-import { buildOutfits, contextFor, explain, formalityFor, outfitKey, swapsFor, type PickContext } from "../shared/rules";
+import { buildOutfits, contextFor, explain, favoriteFor, formalityFor, lookIds, outfitKey, swapsFor, type PickContext } from "../shared/rules";
 import { rankOutfits } from "./ai";
 import { sendToAll } from "./push";
+import { allFavorites } from "./routes/favorites";
 import { allItems } from "./routes/items";
 import { logWear } from "./routes/wears";
 import type { pickSchema } from "./schema";
@@ -74,14 +75,19 @@ export async function makePick(env: Env, input: z.output<typeof pickSchema>): Pr
     outfits, style: settings.style, locked: input.locked,
     weather: `feels like ${Math.round(conditions.temp)}°F, ${conditions.wet ? "wet" : "dry"}`, plans: FORMALITY[ctx.formality - 1],
   }) : null;
-  const options = ranked ?? [];
-  for (const option of byRules(outfits)) {
+  const itemsOf = (o: Option) => o.item_ids.map((id) => items.find((i) => i.id === id)!);
+  // A favorite that suits the day goes first, and the others make up the rest.
+  const favorite = favoriteFor(items, ctx, input.locked, (await allFavorites(env.DB)).map((f) => f.item_ids), before);
+  const other = (o: Option) => !favorite || lookIds(itemsOf(o)).join() !== lookIds(favorite).join();
+  const options = (ranked ?? []).filter(other).slice(0, favorite ? 2 : 3);
+  if (favorite) options.unshift({ item_ids: favorite.map((i) => i.id), reason: `One of your favorites. ${explain(favorite, ctx)}` });
+  for (const option of byRules(outfits).filter(other)) {
     if (options.length < 3 && !options.some((o) => o.item_ids.join() === option.item_ids.join())) options.push(option);
   }
-  const shown = options.map((o) => outfitKey(o.item_ids.map((id) => items.find((i) => i.id === id)!)));
+  const shown = options.map((o) => outfitKey(itemsOf(o)));
   // Once everything has been shown, start the list over.
   const seen = shown.some((k) => before.includes(k)) ? shown : [...before, ...shown];
-  const pick: Pick = { options, index: 0, locked: input.locked, by: ranked ? "ai" : "rules", missing, notes, temp: ctx.temp, wet: ctx.wet, formality: ctx.formality, swapped: [], seen };
+  const pick: Pick = { options, index: 0, locked: input.locked, by: ranked ? "ai" : "rules", missing: options.length ? [] : missing, notes, temp: ctx.temp, wet: ctx.wet, formality: ctx.formality, swapped: [], seen };
   await env.DB.prepare("INSERT INTO picks (day, json) VALUES (?, ?) ON CONFLICT (day) DO UPDATE SET json = excluded.json, worn = 0").bind(today.day, JSON.stringify(pick)).run();
   return { ...today, pick: { ...pick, worn: false } };
 }

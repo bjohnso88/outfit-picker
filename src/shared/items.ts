@@ -19,6 +19,8 @@ export interface ItemFields {
   fit: (typeof FITS)[number] | null;
   waterproof: boolean;
   wash_after: boolean;
+  /** How many wears before it needs washing. */
+  wash_every: number;
 }
 
 /** Drafts may have blanks; saved items never do (except color2 and fit). */
@@ -33,12 +35,26 @@ export type Item = { [K in keyof ItemFields]: ItemFields[K] | null } & {
   name: string;
   waterproof: boolean;
   wash_after: boolean;
+  wash_every: number;
+  /** Wears since it was last washed. */
+  wears_since: number;
 };
 
 export interface Wear {
   id: number;
   worn_on: string;
   item_ids: number[];
+}
+
+/** Leaves out the coat and socks, which are chosen on the day. */
+export interface Favorite {
+  id: number;
+  item_ids: number[];
+}
+
+export interface WearStats {
+  outfits: number;
+  items: { item_id: number; wears: number; last: string }[];
 }
 
 export interface Settings {
@@ -55,6 +71,6 @@ export interface Settings {
 
 const ALWAYS_WASH: readonly ItemType[] = ["top", "bottom", "layer", "socks"];
 
-/** Tops, bottoms, layers and socks always need a wash; anything else only if its box is checked. */
+/** Tops, bottoms, layers and socks always need washing at some point; anything else only if its box is checked. */
 export const alwaysWashed = (type: ItemType | null) => type !== null && ALWAYS_WASH.includes(type);
-export const dirtyAfterWear = (item: Pick<Item, "type" | "wash_after">) => alwaysWashed(item.type) || item.wash_after;
+export const getsDirty = (item: Pick<Item, "type" | "wash_after">) => alwaysWashed(item.type) || item.wash_after;
