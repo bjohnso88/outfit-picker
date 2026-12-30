@@ -1,14 +1,32 @@
 {
-  // Cloudflare Workers config for outfitpicker.bixjohnson.com.
-  // The app is plain static files, so there is no Worker script — Cloudflare
-  // just serves everything in this folder as static assets.
+  "$schema": "node_modules/wrangler/config-schema.json",
   "name": "outfit-picker",
-  // Set this to today's date when you need newer Workers runtime behavior.
-  "compatibility_date": "2026-10-07",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2026-11-27",
+  "compatibility_flags": ["nodejs_compat"],
+
+  // The app's built files, plus the public demo at /demo. /api/* always goes to the Worker,
+  // which checks the login on everything except /api/login.
   "assets": {
-    "directory": "./"
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
   },
-  // Required by `wrangler preview`, which Workers Builds runs for branch and
-  // pull request builds. An empty block is all it needs.
-  "previews": {}
+
+  "d1_databases": [
+    { "binding": "DB", "database_name": "outfit-picker", "migrations_dir": "migrations" }
+  ],
+  // Private bucket: photos are only served through /api/photos, behind the login.
+  "r2_buckets": [
+    { "binding": "PHOTOS", "bucket_name": "outfit-picker-photos" }
+  ],
+
+  "routes": [{ "pattern": "outfitpicker.bixjohnson.com", "custom_domain": true }],
+  // One address only: no copies of the private app on workers.dev or preview URLs.
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+
+  // Values live in Infisical, never in this repo.
+  "secrets": { "required": ["API_KEY", "ANTHROPIC_API_KEY"] }
 }

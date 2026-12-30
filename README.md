@@ -1,28 +1,39 @@
 # Outfit Picker
 
-A small web app that picks an outfit for the day from your weather and plans.
-This repo holds the public demo version, which uses a sample closet (no personal data).
+A private closet app: photograph your clothes, log what you wore, and track what needs washing.
+Outfit picking and a smart mirror display come next.
 
-- Live app: https://outfitpicker.bixjohnson.com
-- Project write-up: on the Projects page of [bixjohnson.com](https://bixjohnson.com)
+- Public demo, with a made-up closet: https://outfitpicker.bixjohnson.com/demo/
+- The app itself needs a login key.
 
-## Files
+This repo is public. No real closet data, photos, or keys belong in it.
 
-| File | What it is |
+## How it fits together
+
+| Path | What it is |
 | --- | --- |
-| `index.html` | The whole app: page, styles, and the JavaScript that picks outfits |
-| `wrangler.jsonc` | Cloudflare settings: serve this folder as a static site |
-| `.assetsignore` | Files Cloudflare should not publish (config, README, git) |
+| `src/worker/` | Cloudflare Worker: login and API, on D1 (data) and a private R2 bucket (photos) |
+| `src/worker/ai.ts` | Every AI call, the model, its prices, and the monthly spending cap |
+| `src/shared/items.ts` | Clothing fields and the "what gets dirty" rule |
+| `src/web/` | The home-screen web app |
+| `public/demo/` | The demo: one standalone page that is blocked from making network requests |
+| `migrations/` | Database setup |
 
-## Making changes
+## Running it
 
-Edit `index.html` and push to `main`. Cloudflare rebuilds and publishes the
-app automatically within a minute or two.
+Keys live in Infisical (`.dev.vars.example` lists the names).
 
-To try it locally first, double-click `index.html` to open it in your browser.
+```sh
+npm install
+npm run dev        # pulls dev keys, sets up the local database, starts the app
+npm test
+npm run typecheck
+```
 
-## History
+## Releasing
 
-This app used to live in the `bixjohnson` website repo as `outfit-picker.html`.
-Its earlier commits were carried over, so `git log --follow index.html` shows
-the full history.
+Pushing to `main` updates the live site. The Cloudflare build command must be `npm run build`.
+Apply new migrations with `npm run db:migrate:remote` before merging the code that needs them.
+`npm run deploy` releases from this machine and also sends the production keys from Infisical.
+
+If a change to `MODEL` in `src/worker/ai.ts` changes the price, update the prices next to it, or the cap will be wrong.

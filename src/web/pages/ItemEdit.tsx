@@ -1,0 +1,81 @@
+import { useState, type FormEvent } from "react";
+import { alwaysWashed, COLORS, FITS, FORMALITY, PATTERNS, TYPES, WARMTH, type Item, type ItemFields } from "../../shared/items";
+import { api, photoUrl } from "../api";
+
+const go = (path: string) => { location.hash = path; };
+
+export function ItemEdit({ item, drafts, reload }: { item: Item; drafts: Item[]; reload: () => Promise<void> }) {
+  const [f, setF] = useState(item);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const set = <K extends keyof ItemFields>(k: K, v: ItemFields[K] | null) => setF((old) => ({ ...old, [k]: v }));
+
+  async function run(action: () => Promise<unknown>, next: string) {
+    setBusy(true);
+    setError("");
+    try {
+      await action();
+      go(next);
+      await reload();
+    } catch (err) {
+      setError((err as Error).message);
+      setBusy(false);
+    }
+  }
+
+  const nextDraft = drafts.find((d) => d.id !== item.id);
+  const after = item.draft ? (nextDraft ? `/item/${nextDraft.id}` : "/") : "/";
+
+  function save(e: FormEvent) {
+    e.preventDefault();
+    const { name, type, color, color2, pattern, warmth, formality, fit, waterproof, wash_after } = f;
+    // The required selects guarantee these are filled in; the server checks again.
+    void run(() => api.saveItem(item.id, { name, type, color, color2, pattern, warmth, formality, fit, waterproof, wash_after } as ItemFields), after);
+  }
+
+  const select = <K extends "type" | "color" | "color2" | "pattern" | "fit">(k: K, label: string, options: readonly string[], optional = false) => (
+    <label>{label}
+      <select value={f[k] ?? ""} required={!optional} onChange={(e) => set(k, (e.target.value || null) as ItemFields[K] | null)}>
+        <option value="">{optional ? "None" : "Choose…"}</option>
+        {options.map((o) => <option key={o} value={o}>{o[0].toUpperCase() + o.slice(1)}</option>)}
+      </select>
+    </label>
+  );
+  const scale = (k: "warmth" | "formality", label: string, options: readonly string[]) => (
+    <label>{label}
+      <select value={f[k] ?? ""} required onChange={(e) => set(k, Number(e.target.value) || null)}>
+        <option value="">Choose…</option>
+        {options.map((o, i) => <option key={o} value={i + 1}>{o}</option>)}
+      </select>
+    </label>
+  );
+
+  return (
+    <form onSubmit={save}>
+      <header className="row">
+        <h1>{item.draft ? "Review" : "Edit item"}</h1>
+        <a href={item.draft ? "#/add" : "#/"}>Back</a>
+      </header>
+      <img className="photo" src={photoUrl(item)} alt="Photo of this item" />
+      <label>Name<input value={f.name} maxLength={80} required onChange={(e) => set("name", e.target.value)} /></label>
+      <div className="fields">
+        {select("type", "Type", TYPES)}
+        {select("pattern", "Pattern", PATTERNS)}
+        {select("color", "Main color", COLORS)}
+        {select("color2", "Second color", COLORS, true)}
+        {scale("warmth", "Best for", WARMTH)}
+        {scale("formality", "Formality", FORMALITY)}
+        {select("fit", "Fit", FITS, true)}
+      </div>
+      <label className="check"><input type="checkbox" checked={f.waterproof} onChange={(e) => set("waterproof", e.target.checked)} />Good in rain or snow</label>
+      {alwaysWashed(f.type)
+        ? <p className="muted">Goes in the wash pile after each wear.</p>
+        : <label className="check"><input type="checkbox" checked={f.wash_after} onChange={(e) => set("wash_after", e.target.checked)} />Needs washing after each wear</label>}
+      {error && <p className="error" role="alert">{error}</p>}
+      <button className="primary" disabled={busy}>{item.draft ? (nextDraft ? "Save and review next" : "Save to closet") : "Save"}</button>
+      {item.dirty && <button type="button" disabled={busy} onClick={() => run(() => api.washed([item.id]), "/")}>Mark washed</button>}
+      <button type="button" className="danger" disabled={busy}
+        onClick={() => confirm("Delete this item and its photo? This can't be undone.") && void run(() => api.deleteItem(item.id), after)}>Delete</button>
+    </form>
+  );
+}
