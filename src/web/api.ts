@@ -61,6 +61,7 @@ export const api = {
   deleteWear: (id: number) => request<void>(`/wears/${id}`, "DELETE"),
   backup: () => request<Backup>("/backup"),
   restorePhoto: (key: string, photo: Blob) => request<void>(`/backup/photos/${encodeURIComponent(key)}`, "PUT", photo),
+  checkBackup: (data: Blob) => request<void>("/backup?check", "POST", data),
   restore: (data: Blob) => request<void>("/backup", "POST", data),
   settings: () => request<Settings>("/settings"),
   saveSettings: (change: Partial<Pick<Settings, "ai_cap_cents" | "style" | "runs" | "push_time">> & { place?: Place }) => request<void>("/settings", "PUT", change),
