@@ -85,3 +85,17 @@ export const sortLaundry = (items: Item[]) =>
   ([...Object.entries(BINS), [null, "No bin chosen"]] as [Bin | null, string][])
     .map(([bin, label]) => ({ label, items: items.filter((i) => i.dirty && i.bin === bin) }))
     .filter((b) => b.items.length);
+
+const LOW = 2;
+
+/** A nudge to do laundry, or null. Needs more dirty than clean, so a small closet isn't always "running low". */
+export function laundryWarning(items: Item[]): string | null {
+  const low = (["top", "bottom", "socks"] as const).flatMap((type) => {
+    const own = items.filter((i) => i.type === type && !i.draft);
+    const clean = own.filter((i) => !i.dirty).length;
+    if (clean > LOW || own.length - clean <= clean) return [];
+    const name = type === "socks" ? (clean === 1 ? "pair of socks" : "pairs of socks") : clean === 1 ? type : `${type}s`;
+    return [`${clean || "no"} clean ${name}`];
+  });
+  return low.length ? `Laundry soon: ${low.join(", ")} left.` : null;
+}
