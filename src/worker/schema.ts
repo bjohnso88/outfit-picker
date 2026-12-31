@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Command } from "../shared/commands";
-import { COLORS, FITS, PATTERNS, TYPES } from "../shared/items";
+import { BINS, COLORS, FITS, PATTERNS, TYPES, type Bin } from "../shared/items";
 
 /** Same shape for AI suggestions, minus the wash box, which is the owner's call. */
 export const suggestionSchema = z.object({
@@ -15,7 +15,7 @@ export const suggestionSchema = z.object({
   waterproof: z.boolean(),
 });
 
-export const itemSchema = suggestionSchema.extend({ wash_after: z.boolean(), wash_every: z.number().int().min(1).max(10).default(1) });
+export const itemSchema = suggestionSchema.extend({ wash_after: z.boolean(), wash_every: z.number().int().min(1).max(10).default(1), bin: z.enum(Object.keys(BINS) as [Bin, ...Bin[]]).nullable().default(null) });
 
 export const idsSchema = z.array(z.number().int().positive()).min(1).max(100).transform((ids) => [...new Set(ids)]);
 

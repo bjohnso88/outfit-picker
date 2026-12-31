@@ -5,6 +5,9 @@ export const FITS = ["slim", "regular", "relaxed", "oversized"] as const;
 export const WARMTH = ["Hot days", "Warm", "Mild", "Cool", "Deep cold"] as const;
 export const FORMALITY = ["Lounging", "Casual", "Smart casual", "Business", "Formal"] as const;
 
+export const BINS = { dry: "Wash and dry", hang: "Wash and hang dry" } as const;
+
+export type Bin = keyof typeof BINS;
 export type ItemType = (typeof TYPES)[number];
 
 /** What AI suggests and the review form edits. */
@@ -21,6 +24,8 @@ export interface ItemFields {
   wash_after: boolean;
   /** How many wears before it needs washing. */
   wash_every: number;
+  /** Which laundry bin it goes in. Null until chosen. */
+  bin: Bin | null;
 }
 
 /** Drafts may have blanks; saved items never do (except color2 and fit). */
@@ -74,3 +79,9 @@ const ALWAYS_WASH: readonly ItemType[] = ["top", "bottom", "layer", "socks"];
 /** Tops, bottoms, layers and socks always need washing at some point; anything else only if its box is checked. */
 export const alwaysWashed = (type: ItemType | null) => type !== null && ALWAYS_WASH.includes(type);
 export const getsDirty = (item: Pick<Item, "type" | "wash_after">) => alwaysWashed(item.type) || item.wash_after;
+
+/** Dirty clothes sorted into their bins, leaving out empty ones. */
+export const sortLaundry = (items: Item[]) =>
+  ([...Object.entries(BINS), [null, "No bin chosen"]] as [Bin | null, string][])
+    .map(([bin, label]) => ({ label, items: items.filter((i) => i.dirty && i.bin === bin) }))
+    .filter((b) => b.items.length);

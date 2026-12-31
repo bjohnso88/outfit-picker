@@ -111,3 +111,5 @@ input, select, textarea { width: 100%; min-height: 44px; padding: 8px 12px; font
 .stats .muted::first-letter { text-transform: uppercase; }
 
 .problem { overflow-wrap: anywhere; }
+.bin { margin-top: 20px; }
+.bin-line { display: block; font-weight: 400; margin-top: 6px; }

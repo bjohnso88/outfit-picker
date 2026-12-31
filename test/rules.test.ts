@@ -5,7 +5,7 @@ import { buildOutfits, clashes, explain, favoriteFor, formalityFor, swapsFor, ty
 let nextId = 1;
 const item = (type: Item["type"], fields: Partial<Item> = {}): Item => ({
   id: nextId++, photo_key: "x", original_key: "x", store_key: null, draft: false, dirty: false, name: `${fields.color ?? "grey"} ${type}`, type, color: "grey", color2: null,
-  pattern: "solid", warmth: 3, formality: 2, fit: null, waterproof: false, wash_after: false, wash_every: 1, wears_since: 0, ...fields,
+  pattern: "solid", warmth: 3, formality: 2, fit: null, waterproof: false, wash_after: false, wash_every: 1, wears_since: 0, bin: null, ...fields,
 });
 const ctx = (over: Partial<PickContext> = {}): PickContext => ({ temp: 55, wet: false, formality: 2, day: "2026-06-15", lastWorn: {}, ...over });
 const types = (outfit: Item[]) => outfit.map((i) => i.type);

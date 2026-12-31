@@ -3,7 +3,7 @@ export class LinkError extends Error {}
 
 const MAX_PAGE = 4_000_000;
 const MAX_IMAGE = 12_000_000;
-const SCREENSHOT = "Take a screenshot of it and add that instead.";
+const SCREENSHOT = "Save the picture or take a screenshot, and add that instead.";
 
 /** Public web addresses only: no IP addresses, local names, ports or passwords. */
 export function publicUrl(text: string, base?: string): URL | null {
@@ -21,6 +21,7 @@ async function open(start: URL, accept: string): Promise<{ res: Response; url: U
     const next = res.status >= 300 && res.status < 400 && res.headers.get("Location");
     if (!next) {
       if (res.ok) return { res, url };
+      if (res.status === 429) throw new LinkError(`That store is turning apps away right now. Try again in a minute. Or: ${SCREENSHOT}`);
       throw new LinkError(res.status === 404 || res.status === 410 ? "That page doesn't exist anymore." : `That store doesn't let apps open its pages. ${SCREENSHOT}`);
     }
     const to = publicUrl(next, url.href);

@@ -49,9 +49,9 @@ export function Add({ drafts, reload }: { drafts: Item[]; reload: () => Promise<
   return (
     <>
       <h1>Add clothes</h1>
-      <p className="muted">One item per picture. Photos and screenshots both work, and you can pick several at once. Crop screenshots to just the item first. Each picture goes to Claude, which suggests the details.</p>
+      <p className="muted">One item per picture. Photos, screenshots and pictures saved from a store all work, and you can pick several at once. Crop screenshots to just the item first. Each picture goes to Claude, which suggests the details.</p>
       <label className={progress ? "button primary disabled" : "button primary"}>
-        {progress ? `Adding ${progress.done} of ${progress.total}…` : "Choose photos or screenshots"}
+        {progress ? `Adding ${progress.done} of ${progress.total}…` : "Choose pictures"}
         <input type="file" accept="image/*" multiple className="visually-hidden" disabled={!!progress}
           onChange={(e) => { void addAll([...(e.target.files ?? [])].map((file) => ({ name: file.name, load: async () => file }))); e.target.value = ""; }} />
       </label>
@@ -64,7 +64,7 @@ export function Add({ drafts, reload }: { drafts: Item[]; reload: () => Promise<
         </label>
         <button disabled={!!progress || !links.trim()}>Add from links</button>
       </form>
-      <p className="muted">Uses the store's main picture, so check the color on the review screen. Some stores block this. If so, use a screenshot.</p>
+      <p className="muted">Uses the store's main picture, so check the color on the review screen. Many big stores block this. If so, press and hold the picture on their site, save it to Photos, and choose it above.</p>
       {drafts.length > 0 && (
         <>
           <h2>Needs review</h2>

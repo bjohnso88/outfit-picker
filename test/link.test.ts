@@ -30,6 +30,7 @@ describe("adding from a link", () => {
 
   it.each([
     ["blocks apps", () => new Response("no", { status: 403 }), "screenshot"],
+    ["is limiting apps", () => new Response("no", { status: 429 }), "Try again in a minute"],
     ["is gone", () => new Response("no", { status: 404 }), "doesn't exist"],
     ["has no picture", () => page("<title>Hi</title>"), "Couldn't find a picture"],
     ["points somewhere private", () => page('<meta property="og:image" content="http://127.0.0.1/x.jpg">'), "Couldn't find a picture"],

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { TYPES, type Item, type ItemType } from "../../shared/items";
+import { sortLaundry, TYPES, type Item, type ItemType } from "../../shared/items";
 import { api, localDate, photoUrl } from "../api";
 
 export function Closet({ items, drafts, reload }: { items: Item[]; drafts: number; reload: () => Promise<void> }) {
@@ -31,11 +31,12 @@ export function Closet({ items, drafts, reload }: { items: Item[]; drafts: numbe
 
   const wore = () => run(async () => {
     const { dirty_ids } = await api.wore(date, picked!);
-    return `Outfit logged. ${dirty_ids.length ? `${dirty_ids.length} now in the wash pile.` : "Nothing needs washing."}`;
+    const bins = sortLaundry(items.filter((i) => dirty_ids.includes(i.id)).map((i) => ({ ...i, dirty: true })));
+    return `Outfit logged. ${bins.length ? bins.map((b) => `${b.label}: ${b.items.map((i) => i.name).join(", ")}.`).join(" ") : "Nothing needs washing."}`;
   });
-  const washed = () => run(async () => {
-    await api.washed(picked!);
-    return `${picked!.length} marked washed.`;
+  const washed = (ids: number[]) => run(async () => {
+    await api.washed(ids);
+    return `${ids.length} marked washed.`;
   });
 
   async function buildAround() {
@@ -51,6 +52,21 @@ export function Closet({ items, drafts, reload }: { items: Item[]; drafts: numbe
   }
 
   const chip = (label: string, on: boolean, onClick: () => void) => <button key={label} className="chip" aria-pressed={on} onClick={onClick}>{label}</button>;
+
+  const card = (i: Item) => {
+    const body = (
+      <>
+        <img src={photoUrl(i)} alt="" loading="lazy" />
+        <span className="name">{i.name}</span>
+        <span className="muted">{i.type}</span>
+        {i.dirty && <span className="tag">Needs washing</span>}
+      </>
+    );
+    return picked
+      ? <button key={i.id} className="card" aria-pressed={picked.includes(i.id)} onClick={() => toggle(i.id)}>{body}</button>
+      : <a key={i.id} className="card" href={`#/item/${i.id}`}>{body}</a>;
+  };
+  const grid = (list: Item[]) => <div className={picked ? "grid selecting" : "grid"}>{list.map(card)}</div>;
 
   if (!items.length) {
     return (
@@ -76,22 +92,17 @@ export function Closet({ items, drafts, reload }: { items: Item[]; drafts: numbe
         {TYPES.map((t) => chip(t, type === t, () => setType(type === t ? null : t)))}
       </div>
       {notice && <p className="notice" role="status">{notice}</p>}
+      {error && !picked && <p className="error" role="alert">{error}</p>}
       {!shown.length && <p className="muted">Nothing matches those filters.</p>}
-      <div className={picked ? "grid selecting" : "grid"}>
-        {shown.map((i) => {
-          const body = (
-            <>
-              <img src={photoUrl(i)} alt="" loading="lazy" />
-              <span className="name">{i.name}</span>
-              <span className="muted">{i.type}</span>
-              {i.dirty && <span className="tag">Needs washing</span>}
-            </>
-          );
-          return picked
-            ? <button key={i.id} className="card" aria-pressed={picked.includes(i.id)} onClick={() => toggle(i.id)}>{body}</button>
-            : <a key={i.id} className="card" href={`#/item/${i.id}`}>{body}</a>;
-        })}
-      </div>
+      {laundry !== "dirty" ? grid(shown) : sortLaundry(shown).map((b) => (
+        <section key={b.label} aria-label={b.label}>
+          <header className="row bin">
+            <h2>{b.label} ({b.items.length})</h2>
+            {!picked && <button disabled={busy} onClick={() => washed(b.items.map((i) => i.id))}>All washed</button>}
+          </header>
+          {grid(b.items)}
+        </section>
+      ))}
       {picked && (
         <div className="actions">
           {error && <p className="error" role="alert">{error}</p>}
@@ -100,7 +111,7 @@ export function Closet({ items, drafts, reload }: { items: Item[]; drafts: numbe
           </label>
           <div className="row">
             <button className="primary" disabled={busy || !picked.length || !date} onClick={wore}>I wore this</button>
-            <button disabled={busy || !picked.length} onClick={washed}>Mark washed</button>
+            <button disabled={busy || !picked.length} onClick={() => washed(picked)}>Mark washed</button>
           </div>
           <button disabled={busy || !picked.length} onClick={buildAround}>Build an outfit around {picked.length > 1 ? "these" : "this"}</button>
         </div>

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Favorite, Item, WearStats } from "../src/shared/items";
+import { sortLaundry, type Favorite, type Item, type WearStats } from "../src/shared/items";
 import type { Today } from "../src/shared/picks";
 import { addItem, aiReply, api, listItems, mockNet, reset, signIn, upload } from "./helpers";
 
@@ -101,5 +101,19 @@ describe("favorites", () => {
     await save(c.polo, c.jeans, c.shoes);
     await api(`/api/items/${c.tee.id}`, "DELETE");
     expect((await list()).map((f) => f.item_ids)).toEqual([[c.polo.id, c.jeans.id, c.shoes.id]]);
+  });
+});
+
+describe("laundry bins", () => {
+  it("remembers each item's bin, and leaves it unset rather than guessing", async () => {
+    const tee = await addItem({ bin: "dry" });
+    expect([(await addItem({ bin: "hang" })).bin, tee.bin, (await addItem()).bin]).toEqual(["hang", "dry", null]);
+    expect((await api(`/api/items/${tee.id}`, "PUT", { ...tee, bin: "bleach" })).status).toBe(400);
+  });
+
+  it("sorts only what's dirty, and skips empty bins", async () => {
+    const items = [await addItem({ bin: "dry" }), await addItem({ bin: "hang" }), await addItem({ bin: "dry" }), await addItem()];
+    await wear(items[0].id, items[3].id);
+    expect(sortLaundry(await listItems()).map((b) => [b.label, b.items.map((i) => i.id)])).toEqual([["Wash and dry", [items[0].id]], ["No bin chosen", [items[3].id]]]);
   });
 });

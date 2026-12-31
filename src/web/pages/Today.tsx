@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { FORMALITY, WARMTH, type Item } from "../../shared/items";
+import { FORMALITY, sortLaundry, WARMTH, type Item } from "../../shared/items";
 import type { Today as TodayData } from "../../shared/picks";
 import { api, photoUrl, prettyTime, type PickInput } from "../api";
 import { FavoriteButton, useFavorites } from "../favorites";
@@ -114,7 +114,9 @@ export function Today({ items, reload }: { items: Item[]; reload: () => Promise<
                 })}
               </div>
               {pick.worn
-                ? <p className="notice" role="status">Logged as worn today. <button onClick={() => repick({ locked: [] })} disabled={!!busy}>Pick another</button></p>
+                ? <p className="notice" role="status">Logged as worn today. <button onClick={() => repick({ locked: [] })} disabled={!!busy}>Pick another</button>
+                  {sortLaundry(items.filter((i) => o.item_ids.includes(i.id))).map((b) => <span key={b.label} className="muted bin-line">{b.label}: {b.items.map((i) => i.name).join(", ")}</span>)}
+                </p>
                 : (
                   <div className="row wide">
                     <button className="primary" disabled={!!busy} onClick={wore}>Wore it</button>
