@@ -2,7 +2,8 @@ import { Hono } from "hono";
 import type { Item } from "../../shared/items";
 import { storePicture, suggestItem } from "../ai";
 import type { AppEnv } from "../env";
-import { idsSchema, itemSchema, photoKeySchema } from "../schema";
+import { LinkError, pictureFrom } from "../link";
+import { idsSchema, itemSchema, linkSchema, photoKeySchema } from "../schema";
 
 const MAX_PHOTO = 3_000_000;
 
@@ -46,6 +47,19 @@ items.post("/", async (c) => {
     ).bind(s.name, s.type, s.color, s.color2, s.pattern, s.warmth, s.formality, s.fit, +s.waterproof, id).run();
   }
   return c.json({ item: await getItem(c.env.DB, id), ai_message: ai.ok ? null : ai.message }, 201);
+});
+
+/** Hands the phone the picture from a store link. The phone shrinks it and adds it like any other photo. */
+items.post("/link", async (c) => {
+  const parsed = linkSchema.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: "invalid", message: "That doesn't look like a web link." }, 400);
+  try {
+    const { bytes, type } = await pictureFrom(parsed.data.url);
+    return c.body(bytes as Uint8Array<ArrayBuffer>, 200, { "Content-Type": type, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
+  } catch (err) {
+    if (err instanceof LinkError) return c.json({ error: "bad_link", message: err.message }, 422);
+    throw err;
+  }
 });
 
 /** Marks clothes washed, or in need of it before they've had all their wears. */

@@ -1,26 +1,33 @@
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import type { Item } from "../../shared/items";
 import { api, photoUrl, prepareImage } from "../api";
 
 const AT_ONCE = 3;
 
+/** Something to add, and how to get its picture. */
+interface Source { name: string; load: () => Promise<Blob> }
+
 export function Add({ drafts, reload }: { drafts: Item[]; reload: () => Promise<void> }) {
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [problems, setProblems] = useState<string[]>([]);
+  const [links, setLinks] = useState("");
 
-  async function addAll(files: File[]) {
-    if (!files.length) return;
+  /** Returns the ones that weren't added. */
+  async function addAll(sources: Source[]): Promise<Source[]> {
+    if (!sources.length) return [];
     const found = new Set<string>();
+    const failed: Source[] = [];
     setProblems([]);
-    setProgress({ done: 0, total: files.length });
-    const queue = [...files];
+    setProgress({ done: 0, total: sources.length });
+    const queue = [...sources];
     const worker = async () => {
-      for (let file = queue.shift(); file; file = queue.shift()) {
+      for (let source = queue.shift(); source; source = queue.shift()) {
         try {
-          const { ai_message } = await api.addPhoto(await prepareImage(file));
+          const { ai_message } = await api.addPhoto(await prepareImage(await source.load(), source.name));
           if (ai_message) found.add(ai_message);
         } catch (err) {
-          found.add(`${file.name} wasn't added. ${(err as Error).message}`);
+          failed.push(source);
+          found.add(`${source.name} wasn't added. ${(err as Error).message}`);
         }
         setProgress((p) => p && { ...p, done: p.done + 1 });
       }
@@ -29,19 +36,35 @@ export function Add({ drafts, reload }: { drafts: Item[]; reload: () => Promise<
     await reload();
     setProblems([...found]);
     setProgress(null);
+    return failed;
+  }
+
+  async function addLinks(e: FormEvent) {
+    e.preventDefault();
+    const urls = [...new Set(links.split(/\s+/).filter(Boolean))];
+    const failed = await addAll(urls.map((url) => ({ name: url, load: () => api.linkPicture(url) })));
+    setLinks(failed.map((f) => f.name).join("\n"));
   }
 
   return (
     <>
       <h1>Add clothes</h1>
-      <p className="muted">One item per photo, laid flat or on a hanger. Pick as many photos as you like. Each one goes to Claude, which suggests the details.</p>
+      <p className="muted">One item per picture. Photos and screenshots both work, and you can pick several at once. Crop screenshots to just the item first. Each picture goes to Claude, which suggests the details.</p>
       <label className={progress ? "button primary disabled" : "button primary"}>
-        {progress ? `Adding ${progress.done} of ${progress.total}…` : "Choose photos"}
+        {progress ? `Adding ${progress.done} of ${progress.total}…` : "Choose photos or screenshots"}
         <input type="file" accept="image/*" multiple className="visually-hidden" disabled={!!progress}
-          onChange={(e) => { void addAll([...(e.target.files ?? [])]); e.target.value = ""; }} />
+          onChange={(e) => { void addAll([...(e.target.files ?? [])].map((file) => ({ name: file.name, load: async () => file }))); e.target.value = ""; }} />
       </label>
       {progress && <p className="muted" role="status">Keep this screen open until it finishes.</p>}
-      {problems.map((p) => <p key={p} className="error" role="alert">{p}</p>)}
+      {problems.map((p) => <p key={p} className="error problem" role="alert">{p}</p>)}
+      <h2>From a store link</h2>
+      <form onSubmit={addLinks}>
+        <label>Links, one per line
+          <textarea rows={3} value={links} required placeholder="https://" autoCapitalize="off" autoCorrect="off" spellCheck={false} onChange={(e) => setLinks(e.target.value)} />
+        </label>
+        <button disabled={!!progress || !links.trim()}>Add from links</button>
+      </form>
+      <p className="muted">Uses the store's main picture, so check the color on the review screen. Some stores block this. If so, use a screenshot.</p>
       {drafts.length > 0 && (
         <>
           <h2>Needs review</h2>

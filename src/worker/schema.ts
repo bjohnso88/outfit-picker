@@ -74,3 +74,5 @@ export const pictureSchema = z.object({
     output_tokens_by_modality: z.array(z.object({ modality: z.string(), tokens: z.number() })),
   }),
 });
+
+export const linkSchema = z.object({ url: z.string().min(1).max(4000) });
