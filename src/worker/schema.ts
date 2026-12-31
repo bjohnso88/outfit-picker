@@ -15,7 +15,7 @@ export const suggestionSchema = z.object({
   waterproof: z.boolean(),
 });
 
-export const itemSchema = suggestionSchema.extend({ wash_after: z.boolean(), wash_every: z.number().int().min(1).max(10).default(1), bin: z.enum(Object.keys(BINS) as [Bin, ...Bin[]]).nullable().default(null) });
+export const itemSchema = suggestionSchema.extend({ wash_after: z.boolean(), wash_every: z.number().int().min(1).max(10).default(1), bin: z.enum(Object.keys(BINS) as [Bin, ...Bin[]]).nullable().default(null), wear_for: z.string().trim().max(100).nullable().default(null) });
 
 export const idsSchema = z.array(z.number().int().positive()).min(1).max(100).transform((ids) => [...new Set(ids)]);
 

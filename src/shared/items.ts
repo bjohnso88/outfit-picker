@@ -26,6 +26,8 @@ export interface ItemFields {
   wash_every: number;
   /** Which laundry bin it goes in. Null until chosen. */
   bin: Bin | null;
+  /** Words to look for in plans, separated by commas, like "game, tailgate". */
+  wear_for: string | null;
 }
 
 /** Drafts may have blanks; saved items never do (except color2 and fit). */

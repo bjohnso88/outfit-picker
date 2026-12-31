@@ -122,6 +122,29 @@ describe("plans", () => {
   });
 });
 
+describe("wear this for", () => {
+  const meantForGames = (item: Item) => api(`/api/items/${item.id}`, "PUT", { ...item, wear_for: "game" });
+
+  it("builds the day's first pick around it, and lets me clear it", async () => {
+    await meantForGames(c.polo);
+    await call("/events", { title: "Hockey game", start: null });
+    const first = await pick();
+    expect(first.locked).toEqual([c.polo.id]);
+    expect(first.options.every((o) => o.item_ids.includes(c.polo.id))).toBe(true);
+    expect((await pick({ locked: [] })).locked).toEqual([]);
+  });
+
+  it("doesn't get in the way when nothing goes with it", async () => {
+    const jersey = c.polo;
+    await api(`/api/items/${jersey.id}`, "PUT", { ...jersey, color: "red", wear_for: "game" });
+    for (const i of [c.jeans, c.chinos]) await api(`/api/items/${i.id}`, "PUT", { ...i, color: "green" });
+    await call("/events", { title: "Game", start: null });
+    const p = await pick();
+    expect(p.locked).toEqual([]);
+    expect(p.options.length).toBeGreaterThan(0);
+  });
+});
+
 describe("build around this", () => {
   it("keeps what I'm wearing in all three outfits, even from the wash pile", async () => {
     await api("/api/wears", "POST", { worn_on: "2026-01-01", item_ids: [c.polo.id] });
