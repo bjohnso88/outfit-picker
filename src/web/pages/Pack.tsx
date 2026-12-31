@@ -6,7 +6,7 @@ import { api, localDate, photoUrl } from "../api";
 
 /** Kept on this phone so the list survives closing the app mid-pack. Only item numbers and dates, never the place. */
 interface Trip {
-  days: { day: TripDay; ids: number[]; missing: string[] }[];
+  days: { day: TripDay; ids: number[]; notes: string[] }[];
   packed: number[];
 }
 const KEY = "trip";
@@ -65,7 +65,7 @@ export function Pack({ items }: { items: Item[] }) {
       const days = byHand ? dates.map((day) => ({ day, temp: TYPICAL[Number(weather)], wet: false }))
         : (await api.tripWeather(place!, start, end)).map((d) => ({ ...d, temp: d.temp + runs * RUNS_DEGREES }));
       const closet = wash ? items.map((i) => ({ ...i, dirty: false, wears_since: 0 })) : items;
-      keep({ days: planTrip(closet, days, formality, disliked.map((ids) => JSON.stringify(ids))).map((d) => ({ day: d.day, ids: d.outfit.map((i) => i.id), missing: d.missing })), packed: [] });
+      keep({ days: planTrip(closet, days, formality, disliked.map((ids) => JSON.stringify(ids))).map((d) => ({ day: d.day, ids: d.outfit.map((i) => i.id), notes: d.notes })), packed: [] });
     });
   };
 
@@ -88,13 +88,14 @@ export function Pack({ items }: { items: Item[] }) {
         </div>
         <p className="muted">Wear the bulkiest shoes and coat to travel. This doesn't include underwear, sleepwear or toiletries.</p>
         <h2>Day by day</h2>
-        {trip.days.map(({ day, ids, missing }) => {
+        {trip.days.map(({ day, ids, notes }) => {
           const outfit = ids.map((id) => items.find((i) => i.id === id)).filter((i) => i !== undefined);
           return (
             <section key={day.day} className="wear">
               <h3>{pretty(day.day)} <span className="muted">Dress for {day.temp}°{day.wet ? ", wet" : ""}</span></h3>
               <div className="thumbs">{outfit.map((i) => <img key={i.id} src={photoUrl(i)} alt="" loading="lazy" />)}</div>
-              <p className="muted">{outfit.length ? outfit.map((i) => i.name).join(", ") : `No outfit. ${missing.join(" ")}`}</p>
+              <p className="muted">{outfit.length ? `${outfit.map((i) => i.name).join(", ")}.` : "No outfit."}</p>
+              {notes.map((n) => <p key={n}>{n}</p>)}
             </section>
           );
         })}

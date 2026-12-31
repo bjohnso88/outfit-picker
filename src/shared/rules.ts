@@ -274,20 +274,20 @@ export function favoriteFor(items: Item[], ctx: PickContext, lockedIds: number[]
 
 /**
  * An outfit for each day of a trip, reusing what's already packed when it still looks good.
- * Nothing is worn more times than it can go between washes. A day with no outfit says why.
+ * Nothing is worn more times than it can go between washes. `notes` says why a day has no outfit, or what its outfit is short of.
  */
-export function planTrip(items: Item[], days: TripDay[], formality: number, disliked: string[] = []): { day: TripDay; outfit: Item[]; missing: string[] }[] {
+export function planTrip(items: Item[], days: TripDay[], formality: number, disliked: string[] = []): { day: TripDay; outfit: Item[]; notes: string[] }[] {
   const worn = new Map<number, number>();
   return days.map((day, n) => {
     const left = items.map((i) => (getsDirty(i) && i.wears_since + (worn.get(i.id) ?? 0) >= i.wash_every ? { ...i, dirty: true } : i));
     const ctx: PickContext = { ...day, formality, lastWorn: {}, disliked };
-    const { outfits, missing } = buildOutfits(left, ctx, [], [], 40);
+    const { outfits, missing, notes } = buildOutfits(left, ctx, [], [], 40);
     const wearsLeft = (i: Item) => Math.min(getsDirty(i) ? i.wash_every - i.wears_since : Infinity, days.length - n);
     // One more piece to carry counts about as much as something a bit too warm and a bit too dressy. Pieces that will last the trip get a head start.
     const cost = (o: Item[]) => outfitScore(o, ctx) + o.reduce((sum, i) => sum + (worn.has(i.id) ? 0 : 3 + 1 / wearsLeft(i)), 0);
     const outfit = outfits.map((o) => ({ o, cost: cost(o) })).sort((a, b) => a.cost - b.cost)[0]?.o ?? [];
     for (const i of outfit) worn.set(i.id, (worn.get(i.id) ?? 0) + 1);
-    return { day, outfit, missing };
+    return { day, outfit, notes: [...missing, ...notes] };
   });
 }
 

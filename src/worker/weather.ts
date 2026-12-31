@@ -73,7 +73,8 @@ export async function tripWeather(place: Place, start: string, end: string): Pro
   return [...new Set(awake.map((a) => a.day))].map((day) => {
     const hours = awake.filter((a) => a.day === day).map((a) => a.n);
     const temp = hours.reduce((sum, n) => sum + h.apparent_temperature[n], 0) / hours.length;
-    if (!Number.isFinite(temp)) throw new Error("unexpected forecast");
+    // Past the end of the forecast, hours come back empty, which would add up as 0°.
+    if (!Number.isFinite(temp) || hours.some((n) => h.apparent_temperature[n] === null)) throw new Error("unexpected forecast");
     return { day, temp: Math.round(temp), wet: hours.some((n) => isWet(h.precipitation_probability[n], h.weather_code[n])) };
   });
 }

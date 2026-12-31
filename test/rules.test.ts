@@ -97,7 +97,14 @@ describe("packing for a trip", () => {
   it("says which day it ran out, and why", () => {
     const plan = planTrip([item("top"), item("bottom", { wash_every: 5 }), item("shoes")], days(2), 2);
     expect(plan[0].outfit).toHaveLength(3);
-    expect(plan[1]).toMatchObject({ outfit: [], missing: ["All your tops need washing."] });
+    expect(plan[1]).toMatchObject({ outfit: [], notes: ["All your tops need washing."] });
+  });
+
+  it("mentions running out of socks", () => {
+    const [one, two] = planTrip([item("top", { wash_every: 5 }), item("bottom", { wash_every: 5 }), item("shoes"), item("socks")], days(2), 2);
+    expect(one).toMatchObject({ outfit: expect.arrayContaining([expect.objectContaining({ type: "socks" })]), notes: [] });
+    expect(two.outfit).toHaveLength(3);
+    expect(two.notes).toEqual(["No suitable clean socks."]);
   });
 
   it("skips looks I turned down", () => {
