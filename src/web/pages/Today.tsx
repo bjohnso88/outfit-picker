@@ -61,8 +61,8 @@ export function Today({ items, reload }: { items: Item[]; reload: () => Promise<
     e.preventDefault();
     if (await run("Saving…", () => api.addEvent(title, start || null))) { setTitle(""); setStart(""); }
   }
-  async function wore() {
-    if (await run("Logging…", () => api.command({ do: "wore" }))) await reload();
+  async function log(command: "wore" | "undo") {
+    if (await run(command === "wore" ? "Logging…" : "Undoing…", () => api.command({ do: command }))) await reload();
   }
 
   return (
@@ -122,12 +122,12 @@ export function Today({ items, reload }: { items: Item[]; reload: () => Promise<
                 })}
               </div>
               {pick.worn
-                ? <p className="notice" role="status">Logged as worn today. <button onClick={() => repick({ locked: [] })} disabled={!!busy}>Pick another</button>
+                ? <p className="notice" role="status">Logged as worn today. {pick.undo && <button onClick={() => log("undo")} disabled={!!busy}>Undo</button>} <button onClick={() => repick({ locked: [] })} disabled={!!busy}>Pick another</button>
                   {sortLaundry(items.filter((i) => o.item_ids.includes(i.id))).map((b) => <span key={b.label} className="muted bin-line">{b.label}: {b.items.map((i) => i.name).join(", ")}</span>)}
                 </p>
                 : (
                   <div className="row wide">
-                    <button className="primary" disabled={!!busy} onClick={wore}>Wore it</button>
+                    <button className="primary" disabled={!!busy} onClick={() => log("wore")}>Wore it</button>
                     <button disabled={!!busy} onClick={() => repick({ fresh: true, formality: pick.formality })}>{pick.locked.length ? "More around these" : "New outfits"}</button>
                   </div>
                 )}
