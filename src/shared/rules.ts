@@ -36,6 +36,9 @@ export const warmthFor = (temp: number) => (temp >= 80 ? 1 : temp >= 65 ? 2 : te
 /** A typical temperature for each step, warmest first. */
 export const TYPICAL = [85, 72, 57, 40, 15];
 
+/** The temperature some warmth steps away, or undefined past either end. */
+export const shiftTemp = (temp: number, steps: number): number | undefined => (steps ? TYPICAL[warmthFor(temp) - 1 + steps] : temp);
+
 const EVENT_FORMALITY: [RegExp, number][] = [
   [/\b(wedding|funeral|gala|black tie|formal)\b/i, 5],
   [/\b(interview|presentation|court|conference|board)\b/i, 4],
@@ -142,11 +145,11 @@ export const outfitKey = (outfit: Item[]) => outfit.filter((i) => i.type !== "so
 
 /**
  * Complete outfits, best and most different first. Locked items are in every one, whatever the rules say about them.
+ * Use contextFor first if the formality should follow the locked items.
  * Outfits in `seen` are left out until there's nothing new left to show.
  */
-export function buildOutfits(items: Item[], context: PickContext, lockedIds: number[] = [], seen: string[] = [], limit = 6): BuildResult {
+export function buildOutfits(items: Item[], ctx: PickContext, lockedIds: number[] = [], seen: string[] = [], limit = 6): BuildResult {
   const locked = items.filter((i) => lockedIds.includes(i.id));
-  const ctx = contextFor(locked, context);
   const t = warmthFor(ctx.temp);
   const has = (type: ItemType) => locked.some((i) => i.type === type);
   const missing: string[] = [];
