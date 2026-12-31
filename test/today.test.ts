@@ -257,6 +257,60 @@ describe("undo", () => {
     await call("/command", { do: "undo" });
     expect(await env.DB.prepare("SELECT count(*) AS n FROM wears").first("n")).toBe(1);
     expect((await listItems()).find((i) => i.id === top)).toMatchObject({ dirty: false, wears_since: 0 });
+describe("not this one", () => {
+  const reject = (why: string) => call("/command", { do: "reject", why });
+  const coreOf = (item_ids: number[]) => [...item_ids].sort().join();
+
+  it("drops a combination for good, without asking AI again, until I allow it", async () => {
+    const [first, second] = (await pick()).options;
+    const { body } = await reject("combo");
+    expect(body.pick!.options).toHaveLength(2);
+    expect(ids(body.pick)).toEqual(second.item_ids);
+    expect(aiBodies).toHaveLength(1);
+    const offered = async () => {
+      rank = () => new Response("{}", { status: 500 });
+      const all: string[] = [];
+      for (let n = 0; n < 3; n++) all.push(...(await pick({ fresh: n > 0 })).options.map((o) => coreOf(o.item_ids)));
+      return all;
+    };
+    expect(await offered()).not.toContain(coreOf(first.item_ids));
+    const [saved] = await (await api("/api/favorites/disliked")).json<number[][]>();
+    expect(coreOf(saved)).toBe(coreOf(first.item_ids));
+    expect((await api("/api/favorites/allow", "POST", { item_ids: saved })).status).toBe(204);
+    expect(await offered()).toContain(coreOf(first.item_ids));
+  });
+
+  it("says so when every combination has been turned down", async () => {
+    await api("/api/settings", "PUT", { ai_cap_cents: 0 });
+    await api("/api/wears", "POST", { worn_on: "2026-01-01", item_ids: [c.jeans.id, c.tee.id] });
+    await pick({ locked: [c.boots.id] });
+    const { body } = await reject("combo");
+    expect(body.pick).toMatchObject({ options: [], missing: [expect.stringContaining("don't go together")] });
+  });
+
+  it("dresses lighter or more casually, and keeps my locked pieces", async () => {
+    await api("/api/settings", "PUT", { runs: 1 });
+    await pick({ locked: [c.polo.id], formality: 3 });
+    const lighter = (await reject("warm")).body.pick!;
+    expect(lighter).toMatchObject({ temp: 72, formality: 3, locked: [c.polo.id] });
+    expect(lighter.options.every((o) => o.item_ids.includes(c.polo.id))).toBe(true);
+    expect((await reject("dressy")).body.pick).toMatchObject({ temp: 72, formality: 2 });
+  });
+
+  it("keeps the current outfit when nothing else would work", async () => {
+    const before = await pick();
+    const res = await reject("cold"); // no coats in this closet
+    expect(res).toMatchObject({ status: 409, body: { message: expect.stringContaining("coats") } });
+    expect((await today()).pick).toEqual(before);
+  });
+
+  it("takes a disliked look off the favorites, and the other way around", async () => {
+    const look = ids(await pick());
+    await api("/api/favorites", "POST", { item_ids: look });
+    await reject("combo");
+    expect(await (await api("/api/favorites")).json()).toEqual([]);
+    await api("/api/favorites", "POST", { item_ids: look });
+    expect(await (await api("/api/favorites/disliked")).json()).toEqual([]);
   });
 });
 

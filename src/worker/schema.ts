@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Command } from "../shared/commands";
+import { REJECT, type Command } from "../shared/commands";
 import { BINS, COLORS, FITS, PATTERNS, TYPES, type Bin } from "../shared/items";
 
 /** Same shape for AI suggestions, minus the wash box, which is the owner's call. */
@@ -57,6 +57,7 @@ export const commandSchema = z.discriminatedUnion("do", [
   z.object({ do: z.literal("swap"), item_id: z.number().int() }),
   z.object({ do: z.literal("wore") }),
   z.object({ do: z.literal("undo") }),
+  z.object({ do: z.literal("reject"), why: z.enum(Object.keys(REJECT) as [keyof typeof REJECT]) }),
   z.object({ do: z.literal("screen"), on: z.boolean() }),
 ]) satisfies z.ZodType<Command>;
 

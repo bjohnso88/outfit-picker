@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { REJECT } from "../../shared/commands";
 import { FORMALITY, sortLaundry, WARMTH, type Item } from "../../shared/items";
 import type { Today as TodayData } from "../../shared/picks";
+import { TYPICAL as TEMPS } from "../../shared/rules";
 import { api, photoUrl, prettyTime, type PickInput } from "../api";
 import { FavoriteButton, useFavorites } from "../favorites";
-
-/** A typical temperature for each step, for days with no forecast. */
-const TEMPS = [85, 72, 57, 40, 15];
 
 export function Today({ items, reload }: { items: Item[]; reload: () => Promise<void> }) {
   const [data, setData] = useState<TodayData | null>(null);
@@ -131,6 +130,16 @@ export function Today({ items, reload }: { items: Item[]; reload: () => Promise<
                     <button disabled={!!busy} onClick={() => repick({ fresh: true, formality: pick.formality })}>{pick.locked.length ? "More around these" : "New outfits"}</button>
                   </div>
                 )}
+              {!pick.worn && (
+                <details className="reject">
+                  <summary>Not this one</summary>
+                  <div className="chips" role="group" aria-label="What's wrong with it">
+                    {(Object.keys(REJECT) as (keyof typeof REJECT)[]).map((why) => (
+                      <button key={why} className="chip" disabled={!!busy} onClick={(e) => { const box = e.currentTarget.closest("details")!; void run("Finding something else…", () => api.command({ do: "reject", why })).then(() => { box.open = false; void fav.refresh(); }); }}>{REJECT[why]}</button>
+                    ))}
+                  </div>
+                </details>
+              )}
               <FavoriteButton outfit={o.item_ids.map((id) => byId.get(id)).filter((i) => i !== undefined)} favorites={fav.favorites} run={fav.run} />
             </article>
           ) : !pick.worn && (
