@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { Item } from "../src/shared/items";
-import { buildOutfits, clashes, explain, favoriteFor, formalityFor, swapsFor, type PickContext } from "../src/shared/rules";
+import { buildOutfits, clashes, explain, favoriteFor, formalityFor, forPlans, swapsFor, type PickContext } from "../src/shared/rules";
 
 let nextId = 1;
 const item = (type: Item["type"], fields: Partial<Item> = {}): Item => ({
   id: nextId++, photo_key: "x", original_key: "x", store_key: null, draft: false, dirty: false, name: `${fields.color ?? "grey"} ${type}`, type, color: "grey", color2: null,
-  pattern: "solid", warmth: 3, formality: 2, fit: null, waterproof: false, wash_after: false, wash_every: 1, wears_since: 0, bin: null, ...fields,
+  pattern: "solid", warmth: 3, formality: 2, fit: null, waterproof: false, wash_after: false, wash_every: 1, wears_since: 0, bin: null, wear_for: null, ...fields,
 });
 const ctx = (over: Partial<PickContext> = {}): PickContext => ({ temp: 55, wet: false, formality: 2, day: "2026-06-15", lastWorn: {}, ...over });
 const types = (outfit: Item[]) => outfit.map((i) => i.type);
@@ -61,6 +61,20 @@ describe("dirty items and drafts", () => {
     const c = closet();
     c.jeans.dirty = c.chinos.dirty = true;
     expect(buildOutfits(Object.values(c), ctx())).toMatchObject({ outfits: [], missing: ["All your bottoms need washing."] });
+  });
+});
+
+describe("clothes meant for a plan", () => {
+  it("match whole words in any plan, clean only, one of each type", () => {
+    const jersey = item("top", { wear_for: "Game, tail-gate" });
+    const spare = item("top", { wear_for: "game" });
+    const cap = item("accessory", { wear_for: "game" });
+    const others = [item("top", { wear_for: "game", dirty: true }), item("top", { wear_for: " , " }), item("top")];
+    const all = [...others, jersey, spare, cap];
+    expect(forPlans(all, ["Lunch", "Hockey GAME!"])).toEqual([jersey, cap]);
+    expect(forPlans(all, ["Tail gate at noon"])).toEqual([jersey]);
+    expect(forPlans(all, ["Board games", "Gamestop run", ""])).toEqual([]);
+    expect(forPlans(all, [])).toEqual([]);
   });
 });
 

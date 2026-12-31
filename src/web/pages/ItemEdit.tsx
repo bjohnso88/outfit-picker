@@ -43,9 +43,9 @@ export function ItemEdit({ item, drafts, reload }: { item: Item; drafts: Item[];
 
   function save(e: FormEvent) {
     e.preventDefault();
-    const { name, type, color, color2, pattern, warmth, formality, fit, waterproof, wash_after, wash_every, bin } = f;
+    const { name, type, color, color2, pattern, warmth, formality, fit, waterproof, wash_after, wash_every, bin, wear_for } = f;
     // The required selects guarantee these are filled in; the server checks again.
-    void run(() => api.saveItem(item.id, { name, type, color, color2, pattern, warmth, formality, fit, waterproof, wash_after, wash_every, bin } as ItemFields), after);
+    void run(() => api.saveItem(item.id, { name, type, color, color2, pattern, warmth, formality, fit, waterproof, wash_after, wash_every, bin, wear_for } as ItemFields), after);
   }
 
   const select = <K extends "type" | "color" | "color2" | "pattern" | "fit">(k: K, label: string, options: readonly string[], optional = false) => (
@@ -117,6 +117,8 @@ export function ItemEdit({ item, drafts, reload }: { item: Item; drafts: Item[];
           </label>
         </>
       )}
+      <label>Wear this for (optional)<input value={f.wear_for ?? ""} maxLength={100} placeholder="Game, tailgate" onChange={(e) => set("wear_for", e.target.value)} /></label>
+      <p className="muted">When a plan for the day has one of these words, your outfit is built around this.</p>
       {!item.dirty && item.wears_since > 0 && <p className="muted">Worn {item.wears_since} {item.wears_since === 1 ? "time" : "times"} since it was washed.</p>}
       {error && <p className="error" role="alert">{error}</p>}
       <button className="primary" disabled={busy}>{item.draft ? (nextDraft ? "Save and review next" : "Save to closet") : "Save"}</button>

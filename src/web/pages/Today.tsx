@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { FORMALITY, sortLaundry, WARMTH, type Item } from "../../shared/items";
 import type { Today as TodayData } from "../../shared/picks";
+import { forPlans } from "../../shared/rules";
 import { api, photoUrl, prettyTime, type PickInput } from "../api";
 import { FavoriteButton, useFavorites } from "../favorites";
 
@@ -45,6 +46,7 @@ export function Today({ items, reload }: { items: Item[]; reload: () => Promise<
   if (!data) return <><h1>Today</h1>{error ? <p className="error" role="alert">{error}</p> : <p className="muted" role="status">Choosing an outfit…</p>}</>;
 
   const { weather, pick, events } = data;
+  const meant = forPlans(items, events.map((e) => e.title));
   const byId = new Map(items.map((i) => [i.id, i]));
   const names = (ids: number[]) => ids.map((id) => byId.get(id)?.name).filter(Boolean).join(", ");
   const repick = (over: Partial<PickInput> = {}) => run("Choosing outfits…", () => api.pick({ locked: pick?.locked ?? [], weather: weather ? null : manual, ...over }));
@@ -148,6 +150,12 @@ export function Today({ items, reload }: { items: Item[]; reload: () => Promise<
         <label>Time<input type="time" value={start} onChange={(e) => setStart(e.target.value)} /></label>
         <button disabled={!!busy || !title.trim()}>Add</button>
       </form>
+      {pick && !pick.worn && meant.some((i) => !pick.options[pick.index]?.item_ids.includes(i.id)) && (
+        <div className="panel">
+          <p>For your plans: {names(meant.map((i) => i.id))}.</p>
+          <button disabled={!!busy} onClick={() => repick({ locked: meant.map((i) => i.id) })}>Build around {meant.length > 1 ? "these" : "this"}</button>
+        </div>
+      )}
       {pick && !pick.worn && pick.locked.length === 0 && data.formality !== pick.formality && (
         <div className="panel">
           <p>Your plans call for {FORMALITY[data.formality - 1].toLowerCase()}. These outfits are {FORMALITY[pick.formality - 1].toLowerCase()}.</p>

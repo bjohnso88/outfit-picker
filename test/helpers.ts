@@ -24,7 +24,7 @@ export async function reset() {
 
 export const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
 
-export const POLO: Omit<ItemFields, "wash_after" | "wash_every" | "bin"> = {
+export const POLO: Omit<ItemFields, "wash_after" | "wash_every" | "bin" | "wear_for"> = {
   name: "Navy knit polo", type: "top", color: "navy", color2: null, pattern: "solid", warmth: 2, formality: 3, fit: "regular", waterproof: false,
 };
 

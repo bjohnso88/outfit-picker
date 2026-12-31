@@ -44,6 +44,15 @@ export function formalityFor(titles: string[]): number {
   return levels.length ? Math.max(...levels) : 2;
 }
 
+const words = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+/** Clean items meant for something in today's plans, at most one of each type. Matches whole words only. */
+export function forPlans(items: Item[], titles: string[]): Item[] {
+  const plans = titles.map((t) => ` ${words(t)} `);
+  const meant = items.filter((i) => !i.draft && !i.dirty && i.wear_for?.split(",").map(words).some((w) => w && plans.some((p) => p.includes(` ${w} `))));
+  return meant.filter((i, n) => meant.findIndex((m) => m.type === i.type) === n);
+}
+
 // ---------- colors and patterns ----------
 const NEUTRAL = new Set(["black", "white", "cream", "grey", "navy", "tan", "brown"]);
 const pairs = (list: string) => new Set(list.split(",").flatMap((p) => [p, p.split("+").reverse().join("+")]));
