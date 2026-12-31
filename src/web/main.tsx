@@ -7,6 +7,7 @@ import { Closet } from "./pages/Closet";
 import { Favorites } from "./pages/Favorites";
 import { ItemEdit } from "./pages/ItemEdit";
 import { Login } from "./pages/Login";
+import { Pack } from "./pages/Pack";
 import { Remote } from "./pages/Remote";
 import { Settings } from "./pages/Settings";
 import { Stats } from "./pages/Stats";
@@ -63,6 +64,7 @@ function App() {
           : path === "/favorites" ? <Favorites items={items} />
           : path === "/stats" ? <Stats items={items.filter((i) => !i.draft)} />
           : path === "/settings" ? <Settings onSignOut={() => setSignedOut(true)} />
+          : path === "/pack" ? <Pack items={items} />
           : path === "/mirror" ? <Remote items={items} reload={reload} />
           : path === "/closet" ? <Closet items={items.filter((i) => !i.draft)} drafts={drafts.length} reload={reload} />
           : <Today items={items} reload={reload} />}

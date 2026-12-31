@@ -18,13 +18,13 @@ export function api(path: string, method = "GET", body?: unknown) {
 }
 
 export async function reset() {
-  await env.DB.batch(["wear_items", "wears", "items", "sessions", "ai_spend", "picks", "events", "subs", "settings", "pairings", "favorites"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
+  await env.DB.batch(["wear_items", "wears", "items", "sessions", "ai_spend", "picks", "events", "subs", "settings", "pairings", "favorites", "dislikes"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
   await env.DB.prepare("INSERT INTO settings (k, v) VALUES ('ai_cap_cents', '200')").run();
 }
 
 export const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
 
-export const POLO: Omit<ItemFields, "wash_after" | "wash_every"> = {
+export const POLO: Omit<ItemFields, "wash_after" | "wash_every" | "bin" | "wear_for"> = {
   name: "Navy knit polo", type: "top", color: "navy", color2: null, pattern: "solid", warmth: 2, formality: 3, fit: "regular", waterproof: false,
 };
 

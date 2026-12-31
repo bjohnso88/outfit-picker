@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { Item } from "../../shared/items";
 import { api, photoUrl } from "../api";
 import { useFavorites, WornNav } from "../favorites";
@@ -7,6 +7,9 @@ export function Favorites({ items }: { items: Item[] }) {
   const { favorites, error, run } = useFavorites();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
+  const [disliked, setDisliked] = useState<number[][]>([]);
+  const loadDisliked = useCallback(() => api.disliked().then(setDisliked).catch((err: Error) => setProblem(err.message)), []);
+  useEffect(() => void loadDisliked(), [loadDisliked]);
 
   async function wear(ids: number[]) {
     setBusy(true);
@@ -43,6 +46,22 @@ export function Favorites({ items }: { items: Item[] }) {
           </section>
         );
       })}
+      {disliked.length > 0 && (
+        <>
+          <h2>Never suggested ({disliked.length})</h2>
+          <p className="muted">You said these don't go together.</p>
+          {disliked.map((ids) => {
+            const outfit = items.filter((i) => ids.includes(i.id));
+            return (
+              <section key={ids.join()} className="wear">
+                <div className="thumbs">{outfit.map((i) => <img key={i.id} src={photoUrl(i)} alt="" loading="lazy" />)}</div>
+                <p>{outfit.map((i) => i.name).join(", ")}</p>
+                <button onClick={() => { setProblem(""); api.allowLook(ids).then(loadDisliked).catch((err: Error) => setProblem(err.message)); }}>Allow again</button>
+              </section>
+            );
+          })}
+        </>
+      )}
     </>
   );
 }

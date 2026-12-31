@@ -2,7 +2,8 @@ import { Hono } from "hono";
 import type { Item } from "../../shared/items";
 import { storePicture, suggestItem } from "../ai";
 import type { AppEnv } from "../env";
-import { idsSchema, itemSchema, photoKeySchema } from "../schema";
+import { LinkError, pictureFrom } from "../link";
+import { idsSchema, itemSchema, linkSchema, photoKeySchema } from "../schema";
 
 const MAX_PHOTO = 3_000_000;
 
@@ -48,6 +49,19 @@ items.post("/", async (c) => {
   return c.json({ item: await getItem(c.env.DB, id), ai_message: ai.ok ? null : ai.message }, 201);
 });
 
+/** Hands the phone the picture from a store link. The phone shrinks it and adds it like any other photo. */
+items.post("/link", async (c) => {
+  const parsed = linkSchema.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: "invalid", message: "That doesn't look like a web link." }, 400);
+  try {
+    const { bytes, type } = await pictureFrom(parsed.data.url);
+    return c.body(bytes as Uint8Array<ArrayBuffer>, 200, { "Content-Type": type, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
+  } catch (err) {
+    if (err instanceof LinkError) return c.json({ error: "bad_link", message: err.message }, 422);
+    throw err;
+  }
+});
+
 /** Marks clothes washed, or in need of it before they've had all their wears. */
 items.post("/:state{washed|dirty}", async (c) => {
   const ids = idsSchema.safeParse((await c.req.json<{ ids?: unknown }>().catch(() => null))?.ids);
@@ -66,8 +80,8 @@ items.put("/:id{[0-9]+}", async (c) => {
   }
   const f = parsed.data;
   await c.env.DB.prepare(
-    "UPDATE items SET draft = 0, name = ?, type = ?, color = ?, color2 = ?, pattern = ?, warmth = ?, formality = ?, fit = ?, waterproof = ?, wash_after = ?, wash_every = ? WHERE id = ?",
-  ).bind(f.name, f.type, f.color, f.color2, f.pattern, f.warmth, f.formality, f.fit, +f.waterproof, +f.wash_after, f.wash_every, id).run();
+    "UPDATE items SET draft = 0, name = ?, type = ?, color = ?, color2 = ?, pattern = ?, warmth = ?, formality = ?, fit = ?, waterproof = ?, wash_after = ?, wash_every = ?, bin = ?, wear_for = ? WHERE id = ?",
+  ).bind(f.name, f.type, f.color, f.color2, f.pattern, f.warmth, f.formality, f.fit, +f.waterproof, +f.wash_after, f.wash_every, f.bin, f.wear_for || null, id).run();
   const item = await getItem(c.env.DB, id);
   return item ? c.json(item) : c.json({ error: "not_found", message: "That item is gone." }, 404);
 });
@@ -110,7 +124,7 @@ items.put("/:id{[0-9]+}/picture", async (c) => {
 items.delete("/:id{[0-9]+}", async (c) => {
   const gone = await c.env.DB.prepare("DELETE FROM items WHERE id = ? RETURNING photo_key, original_key, store_key").bind(Number(c.req.param("id"))).first<Pick<Item, "photo_key" | "original_key" | "store_key">>();
   if (!gone) return c.json({ error: "not_found", message: "That item is gone." }, 404);
-  await c.env.DB.prepare("DELETE FROM favorites WHERE EXISTS (SELECT 1 FROM json_each(item_ids) WHERE value = ?)").bind(Number(c.req.param("id"))).run();
+  await c.env.DB.batch(["favorites", "dislikes"].map((t) => c.env.DB.prepare(`DELETE FROM ${t} WHERE EXISTS (SELECT 1 FROM json_each(item_ids) WHERE value = ?)`).bind(Number(c.req.param("id")))));
   await c.env.PHOTOS.delete([...pictures(gone)]);
   return c.body(null, 204);
 });

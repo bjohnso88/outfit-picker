@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import type { Settings as Data } from "../../shared/items";
 import type { Place } from "../../shared/picks";
 import { api } from "../api";
+import { loadBackup, makeBackup, saveFile } from "../backup";
 import { subscribe } from "../push";
 
 export function Settings({ onSignOut }: { onSignOut: () => void }) {
@@ -11,6 +12,9 @@ export function Settings({ onSignOut }: { onSignOut: () => void }) {
   const [places, setPlaces] = useState<Place[] | null>(null);
   const [saved, setSaved] = useState(""); // which section just saved, and what to say
   const [error, setError] = useState("");
+  const [calendarKey, setCalendarKey] = useState("");
+  const [backup, setBackup] = useState<File | string | null>(null); // the file once ready, or progress until then
+  const [restoring, setRestoring] = useState("");
 
   useEffect(() => {
     api.settings().then((d) => { setS(d); setCap((d.ai_cap_cents / 100).toFixed(2)); }).catch((err: Error) => setError(err.message));
@@ -84,6 +88,19 @@ export function Settings({ onSignOut }: { onSignOut: () => void }) {
         </>
       ) : <p className="muted">Not set up on the server yet.</p>}
 
+      <h2>Calendar</h2>
+      <p className="muted">An iPhone Shortcut can add today's calendar events to your plans each morning. <a href="https://github.com/bjohnso88/outfit-picker/blob/main/docs/calendar-setup.md" target="_blank" rel="noreferrer">Setup steps</a></p>
+      {calendarKey && (
+        <>
+          <label>Your calendar key, shown only once<input readOnly value={calendarKey} onFocus={(e) => e.target.select()} /></label>
+          <button className="primary" onClick={() => run("Copied.", () => navigator.clipboard.writeText(calendarKey))}>Copy key</button>
+        </>
+      )}
+      <div className="row wide">
+        <button onClick={() => (!s.calendar || confirm("Make a new key? The one in your Shortcut will stop working.")) && void run("", async () => { setCalendarKey((await api.makeCalendarKey()).token); setS({ ...s, calendar: true }); })}>{s.calendar ? "Make a new key" : "Make a calendar key"}</button>
+        {s.calendar && <button className="danger" onClick={() => confirm("Disconnect your calendar? This also removes its plans from today.") && void run("Calendar disconnected.", async () => { await api.removeCalendarKey(); setCalendarKey(""); setS({ ...s, calendar: false }); })}>Disconnect</button>}
+      </div>
+
       <h2>Mirror</h2>
       <a className="button" href="#/mirror">Pair or control the mirror</a>
 
@@ -96,6 +113,40 @@ export function Settings({ onSignOut }: { onSignOut: () => void }) {
         <p className="muted">At the limit, the built-in rules pick your outfits and you fill in new clothes by hand. Store-style pictures cost about 4 cents each. $0 turns AI off. The month resets at midnight UTC on the 1st.</p>
         <button className="primary">Save limit</button>
       </form>
+
+      <h2>Backup</h2>
+      <p className="muted">One zip file with every photo, your item details, wear history, favorites and settings. It's private, so keep it somewhere safe.</p>
+      {backup instanceof File
+        ? <button className="primary" onClick={() => run("", () => saveFile(backup))}>Save {backup.name} ({(backup.size / 1e6).toFixed(1)} MB)</button>
+        : (
+          <button disabled={!!backup} onClick={() => run("", async () => {
+            setBackup("Starting…");
+            try {
+              const { file, skipped } = await makeBackup((done, total) => setBackup(`Photo ${done + 1} of ${total}…`));
+              setBackup(file);
+              if (skipped) throw new Error(`${skipped} ${skipped === 1 ? "photo was" : "photos were"} missing, so the backup doesn't include ${skipped === 1 ? "it" : "them"}.`);
+            } catch (err) {
+              setBackup((b) => (b instanceof File ? b : null));
+              throw err;
+            }
+          })}>{backup ?? "Make a backup"}</button>
+        )}
+      <p><label className={restoring ? "button plain disabled" : "button plain"}>{restoring || "Load a backup"}
+        <input type="file" accept=".zip,application/zip" className="visually-hidden" disabled={!!restoring} onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (file) void run("", async () => {
+            setRestoring("Checking the file…");
+            try {
+              await loadBackup(file, (done, total) => setRestoring(`Photo ${done + 1} of ${total}…`));
+              location.assign("/");
+            } finally {
+              setRestoring("");
+            }
+          });
+        }} />
+      </label></p>
+      <p className="muted">Loading one only works while your closet is empty. It also replaces your settings.</p>
 
       <h2>Devices</h2>
       <p className="muted">Lost a phone? This signs out every device, including this one.</p>
