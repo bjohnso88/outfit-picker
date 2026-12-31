@@ -73,7 +73,10 @@ export async function makePick(env: Env, input: z.output<typeof pickSchema>, ret
     return { ctx, ...rest, outfits: outfits.filter((o) => outfitKey(o) !== retry?.not) };
   };
   // Only the day's first pick does this by itself. After that, clearing the locks has to stick.
-  const meant = today.pick || locked.length ? [] : forPlans(items, today.events.map((e) => e.title));
+  const first = !(await env.DB.prepare("SELECT 1 FROM picks WHERE day = ?").bind(today.day).first());
+  // A game-day jersey shouldn't decide what to wear to the same day's interview. Today offers it instead.
+  const suits = (i: Item) => i.type === "socks" || i.type === "accessory" || Math.abs(i.formality! - base.formality) <= 1;
+  const meant = first && !locked.length ? forPlans(items, today.events.map((e) => e.title)).filter(suits) : [];
   if (meant.length) locked = meant;
   let built = build();
   if (meant.length && !built.outfits.length) {
