@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Command } from "../shared/commands";
-import { BINS, COLORS, FITS, PATTERNS, TYPES, type Bin } from "../shared/items";
+import { BINS, COLORS, FITS, PATTERNS, TYPES, type Backup, type Bin } from "../shared/items";
 
 /** Same shape for AI suggestions, minus the wash box, which is the owner's call. */
 export const suggestionSchema = z.object({
@@ -74,5 +74,24 @@ export const pictureSchema = z.object({
     output_tokens_by_modality: z.array(z.object({ modality: z.string(), tokens: z.number() })),
   }),
 });
+
+const id = z.number().int().positive();
+const photoKey = z.string().regex(/^[0-9a-f-]{36}\.(jpg|png)$/);
+
+/** Strict, so a field this version doesn't know about is refused instead of quietly lost. */
+export const backupSchema = z.strictObject({
+  version: z.literal(1),
+  made_at: z.string(),
+  items: z.array(z.strictObject({
+    // Drafts can have blanks.
+    ...itemSchema.shape, name: z.string().max(80),
+    type: itemSchema.shape.type.nullable(), color: itemSchema.shape.color.nullable(), pattern: itemSchema.shape.pattern.nullable(),
+    warmth: itemSchema.shape.warmth.nullable(), formality: itemSchema.shape.formality.nullable(),
+    id, photo_key: photoKey, original_key: photoKey, store_key: photoKey.nullable(), draft: z.boolean(), dirty: z.boolean(), wears_since: z.number().int().min(0),
+  })).min(1).max(5000),
+  wears: z.array(z.strictObject({ id, worn_on: z.iso.date(), item_ids: z.array(id) })).max(20_000),
+  favorites: z.array(z.strictObject({ id, item_ids: z.array(id) })).max(5000),
+  settings: z.strictObject({ ...settingsSchema.required().shape, place: settingsSchema.shape.place.unwrap().nullable() }),
+}) satisfies z.ZodType<Backup>;
 
 export const linkSchema = z.object({ url: z.string().min(1).max(4000) });

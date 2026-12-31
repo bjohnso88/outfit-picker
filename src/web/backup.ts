@@ -1,6 +1,6 @@
 import type { Item } from "../shared/items";
 import { api, localDate, photoUrl } from "./api";
-import { Zip } from "./zip";
+import { readZip, Zip } from "./zip";
 
 /** Built on the phone, one photo at a time, so a big closet never has to fit through the server at once. */
 export async function makeBackup(onProgress: (done: number, total: number) => void): Promise<{ file: File; skipped: number }> {
@@ -31,4 +31,19 @@ export async function saveFile(file: File) {
   a.download = file.name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+}
+
+/** Photos go up first and the closet last, so a dropped connection leaves the closet empty and it can be tried again. */
+export async function loadBackup(file: File, onProgress: (done: number, total: number) => void) {
+  const files = await readZip(file);
+  const data = files.get("closet.json");
+  if (!data) throw new Error("That isn't a backup from this app.");
+  // Before the photos, so a refused backup doesn't leave any behind.
+  await api.checkBackup(data);
+  const photos = [...files].filter(([name]) => name.startsWith("photos/"));
+  for (const [n, [name, photo]] of photos.entries()) {
+    onProgress(n, photos.length);
+    await api.restorePhoto(name.split(" ").at(-1)!, photo);
+  }
+  await api.restore(data);
 }
