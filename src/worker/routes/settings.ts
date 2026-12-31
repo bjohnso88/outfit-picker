@@ -14,6 +14,7 @@ settings.get("/", async (c) => {
   return c.json({
     ai_cap_cents: s.ai_cap_cents, ai_spent_cents: (await spentMicros(c.env.DB)) / 10_000, style: s.style, runs: s.runs,
     place: s.place?.name ?? null, push_time: s.push_time, vapid_key: c.env.VAPID_PUBLIC_KEY || null,
+    calendar: !!(await c.env.DB.prepare("SELECT 1 FROM sessions WHERE scope = 'calendar' AND expires_at > ?").bind(Date.now()).first()),
   } satisfies Settings);
 });
 

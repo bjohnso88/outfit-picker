@@ -42,6 +42,8 @@ export const pickSchema = z.object({
 
 export const eventSchema = z.object({ title: z.string().trim().min(1).max(120), start: clock.nullable() });
 
+export const calendarSchema = z.object({ events: z.string().max(20_000) });
+
 export const subSchema = z.object({
   endpoint: z.url({ protocol: /^https$/ }).max(1000),
   keys: z.object({ p256dh: z.string().max(200), auth: z.string().max(100) }),

@@ -74,6 +74,8 @@ export interface Settings {
   /** HH:MM, or null when the morning notification is off. */
   push_time: string | null;
   vapid_key: string | null;
+  /** Whether a calendar key exists. */
+  calendar: boolean;
 }
 
 const ALWAYS_WASH: readonly ItemType[] = ["top", "bottom", "layer", "socks"];

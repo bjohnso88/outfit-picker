@@ -62,6 +62,8 @@ export const api = {
   settings: () => request<Settings>("/settings"),
   saveSettings: (change: Partial<Pick<Settings, "ai_cap_cents" | "style" | "runs" | "push_time">> & { place?: Place }) => request<void>("/settings", "PUT", change),
   places: (q: string) => request<Place[]>(`/settings/places?q=${encodeURIComponent(q)}`),
+  makeCalendarKey: () => request<{ token: string }>("/settings/calendar", "POST"),
+  removeCalendarKey: () => request<void>("/settings/calendar", "DELETE"),
   savePush: (sub: PushSubscriptionJSON) => request<void>("/settings/push", "POST", sub),
   testPush: () => request<{ sent: number }>("/settings/push/test", "POST"),
   today: () => request<Today>(`/today?tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`),
