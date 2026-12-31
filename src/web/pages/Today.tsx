@@ -31,16 +31,24 @@ export function Today({ items, reload }: { items: Item[]; reload: () => Promise<
     }
   }, []);
 
+  const load = useCallback(() => run("Loading…", async () => {
+    const today = await api.today();
+    // Nothing picked yet, or the closet may have changed since nothing could be: pick now.
+    const needsPick = !today.pick || (!today.pick.options.length && !today.pick.worn);
+    return needsPick && today.weather ? api.pick({ locked: today.pick?.locked ?? [] }) : today;
+  }), [run]);
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    void run("Loading…", async () => {
-      const today = await api.today();
-      // Nothing picked yet, or the closet may have changed since nothing could be: pick now.
-      const needsPick = !today.pick || (!today.pick.options.length && !today.pick.worn);
-      return needsPick && today.weather ? api.pick({ locked: today.pick?.locked ?? [] }) : today;
-    });
-  }, [run]);
+    void load();
+  }, [load]);
+
+  // iPhones keep the app open in the background for days, so coming back may mean a new day.
+  useEffect(() => {
+    const back = () => { if (document.visibilityState === "visible" && !busy) void load(); };
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
+  }, [busy, load]);
 
   if (!data) return <><h1>Today</h1>{error ? <p className="error" role="alert">{error}</p> : <p className="muted" role="status">Choosing an outfit…</p>}</>;
 
