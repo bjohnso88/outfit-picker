@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { sortLaundry, type Favorite, type Item, type WearStats } from "../src/shared/items";
+import { matches, sortLaundry, type Favorite, type Item, type WearStats } from "../src/shared/items";
 import type { Today } from "../src/shared/picks";
 import { addItem, aiReply, api, listItems, mockNet, reset, signIn, upload } from "./helpers";
 
@@ -102,6 +102,12 @@ describe("favorites", () => {
     await api(`/api/items/${c.tee.id}`, "DELETE");
     expect((await list()).map((f) => f.item_ids)).toEqual([[c.polo.id, c.jeans.id, c.shoes.id]]);
   });
+});
+
+it("finds clothes by the start of any word in their details", () => {
+  const polo = { name: "Knit polo", type: "top", color: "navy", color2: "white", pattern: "striped", fit: null } as Item;
+  for (const s of ["", "  ", "polo", "NAV pol", "white, top", "stripe"]) expect(matches(polo, s), s).toBe(true);
+  for (const s of ["olo", "navy jeans", "null"]) expect(matches(polo, s), s).toBe(false);
 });
 
 describe("laundry bins", () => {

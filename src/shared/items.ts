@@ -85,3 +85,9 @@ export const sortLaundry = (items: Item[]) =>
   ([...Object.entries(BINS), [null, "No bin chosen"]] as [Bin | null, string][])
     .map(([bin, label]) => ({ label, items: items.filter((i) => i.dirty && i.bin === bin) }))
     .filter((b) => b.items.length);
+
+/** True when every word typed starts a word in the item's name or details, so "nav pol" finds a navy polo. */
+export function matches(item: Item, search: string): boolean {
+  const words = [item.name, item.type, item.color, item.color2, item.pattern, item.fit].join(" ").toLowerCase().split(/[^\p{L}\p{N}]+/u);
+  return search.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).every((s) => words.some((w) => w.startsWith(s)));
+}
