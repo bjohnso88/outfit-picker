@@ -3,6 +3,7 @@ import { login, logoutAll, requireLogin, sameOrigin } from "./auth";
 import type { AppEnv } from "./env";
 import { mirrorHub } from "./mirror";
 import { calendar, calendarKey } from "./routes/calendar";
+import { backup } from "./routes/backup";
 import { favorites } from "./routes/favorites";
 import { items } from "./routes/items";
 import { mirror, mirrors } from "./routes/mirror";
@@ -35,6 +36,7 @@ app.route("/api/today", today);
 app.route("/api/settings/calendar", calendarKey);
 app.route("/api/settings", settings);
 app.route("/api/mirrors", mirrors);
+app.route("/api/backup", backup);
 
 app.get("/api/photos/:key{[0-9a-f-]{36}\\.(?:jpg|png)}", async (c) => {
   const photo = await c.env.PHOTOS.get(c.req.param("key"));
