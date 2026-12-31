@@ -1,5 +1,5 @@
 import type { Command, Mirrors } from "../shared/commands";
-import type { Favorite, Item, ItemFields, Settings, Wear, WearStats } from "../shared/items";
+import type { Backup, Favorite, Item, ItemFields, Settings, Wear, WearStats } from "../shared/items";
 import type { Place, Today } from "../shared/picks";
 
 export interface PickInput {
@@ -57,6 +57,7 @@ export const api = {
   wears: () => request<Wear[]>("/wears"),
   wore: (worn_on: string, item_ids: number[]) => request<{ dirty_ids: number[] }>("/wears", "POST", { worn_on, item_ids }),
   deleteWear: (id: number) => request<void>(`/wears/${id}`, "DELETE"),
+  backup: () => request<Backup>("/backup"),
   settings: () => request<Settings>("/settings"),
   saveSettings: (change: Partial<Pick<Settings, "ai_cap_cents" | "style" | "runs" | "push_time">> & { place?: Place }) => request<void>("/settings", "PUT", change),
   places: (q: string) => request<Place[]>(`/settings/places?q=${encodeURIComponent(q)}`),

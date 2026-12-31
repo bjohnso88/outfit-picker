@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import type { Settings as Data } from "../../shared/items";
 import type { Place } from "../../shared/picks";
 import { api } from "../api";
+import { makeBackup, saveFile } from "../backup";
 import { subscribe } from "../push";
 
 export function Settings({ onSignOut }: { onSignOut: () => void }) {
@@ -11,6 +12,7 @@ export function Settings({ onSignOut }: { onSignOut: () => void }) {
   const [places, setPlaces] = useState<Place[] | null>(null);
   const [saved, setSaved] = useState(""); // which section just saved, and what to say
   const [error, setError] = useState("");
+  const [backup, setBackup] = useState<File | string | null>(null); // the file once ready, or progress until then
 
   useEffect(() => {
     api.settings().then((d) => { setS(d); setCap((d.ai_cap_cents / 100).toFixed(2)); }).catch((err: Error) => setError(err.message));
@@ -96,6 +98,24 @@ export function Settings({ onSignOut }: { onSignOut: () => void }) {
         <p className="muted">At the limit, the built-in rules pick your outfits and you fill in new clothes by hand. Store-style pictures cost about 4 cents each. $0 turns AI off. The month resets at midnight UTC on the 1st.</p>
         <button className="primary">Save limit</button>
       </form>
+
+      <h2>Backup</h2>
+      <p className="muted">One zip file with every photo, your item details, wear history, favorites and settings. It's private, so keep it somewhere safe. The app can't load a backup yet.</p>
+      {backup instanceof File
+        ? <button className="primary" onClick={() => run("", () => saveFile(backup))}>Save {backup.name} ({(backup.size / 1e6).toFixed(1)} MB)</button>
+        : (
+          <button disabled={!!backup} onClick={() => run("", async () => {
+            setBackup("Starting…");
+            try {
+              const { file, skipped } = await makeBackup((done, total) => setBackup(`Photo ${done + 1} of ${total}…`));
+              setBackup(file);
+              if (skipped) throw new Error(`${skipped} ${skipped === 1 ? "photo was" : "photos were"} missing, so the backup doesn't include ${skipped === 1 ? "it" : "them"}.`);
+            } catch (err) {
+              setBackup((b) => (b instanceof File ? b : null));
+              throw err;
+            }
+          })}>{backup ?? "Make a backup"}</button>
+        )}
 
       <h2>Devices</h2>
       <p className="muted">Lost a phone? This signs out every device, including this one.</p>

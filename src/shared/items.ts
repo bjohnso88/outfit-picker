@@ -1,3 +1,5 @@
+import type { Place } from "./picks";
+
 export const TYPES = ["top", "bottom", "layer", "outerwear", "shoes", "socks", "accessory"] as const;
 export const COLORS = ["black", "white", "cream", "grey", "navy", "blue", "light blue", "green", "olive", "brown", "tan", "red", "burgundy", "pink", "orange", "yellow", "purple", "multicolor"] as const;
 export const PATTERNS = ["solid", "striped", "checked", "plaid", "graphic", "textured", "other"] as const;
@@ -72,6 +74,16 @@ export interface Settings {
   /** HH:MM, or null when the morning notification is off. */
   push_time: string | null;
   vapid_key: string | null;
+}
+
+export interface Backup {
+  version: 1;
+  made_at: string;
+  items: Item[];
+  /** Every one, oldest first. */
+  wears: Wear[];
+  favorites: Favorite[];
+  settings: Pick<Settings, "ai_cap_cents" | "style" | "runs" | "push_time"> & { place: Place | null };
 }
 
 const ALWAYS_WASH: readonly ItemType[] = ["top", "bottom", "layer", "socks"];
