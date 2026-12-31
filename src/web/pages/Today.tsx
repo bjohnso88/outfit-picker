@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { REJECT } from "../../shared/commands";
-import { FORMALITY, sortLaundry, WARMTH, type Item } from "../../shared/items";
-import { FORMALITY, laundryWarning, sortLaundry, WARMTH, type Item } from "../../shared/items";
+import { FORMALITY, sortLaundry, WARMTH, laundryWarning, type Item } from "../../shared/items";
 import type { Today as TodayData } from "../../shared/picks";
-import { TYPICAL as TEMPS } from "../../shared/rules";
-import { forPlans } from "../../shared/rules";
+import { TYPICAL as TEMPS, forPlans } from "../../shared/rules";
 import { api, photoUrl, prettyTime, type PickInput } from "../api";
 import { FavoriteButton, useFavorites } from "../favorites";
 

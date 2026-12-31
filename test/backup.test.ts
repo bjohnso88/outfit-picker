@@ -1,3 +1,4 @@
+import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Backup } from "../src/shared/items";
 import { readZip, Zip } from "../src/web/zip";
@@ -59,7 +60,7 @@ describe("loading a backup", () => {
   const make = async () => (await api("/api/backup")).json<Backup>();
 
   it("brings everything back exactly", async () => {
-    const [polo, jeans, shoes] = [await addItem({ bin: "hang", color2: "white" }), await addItem({ type: "bottom", wash_every: 3, bin: "dry" }), await addItem({ type: "shoes", waterproof: true, fit: null })];
+    const [polo, jeans, shoes] = [await addItem({ bin: "hang", color2: "white", wear_for: "game" }), await addItem({ type: "bottom", wash_every: 3, bin: "dry" }), await addItem({ type: "shoes", waterproof: true, fit: null })];
     await upload();
     mockAI(() => new Response("{}", { status: 500 }));
     vi.spyOn(console, "error").mockImplementation(() => {});
@@ -68,7 +69,12 @@ describe("loading a backup", () => {
     await api("/api/wears", "POST", { worn_on: "2026-01-02", item_ids: [jeans.id] });
     await api("/api/favorites", "POST", { item_ids: [polo.id, jeans.id, shoes.id] });
     await api("/api/settings", "PUT", { style: "Prep", runs: 1, push_time: "07:00", place: { name: "Testville", lat: 12.3, lon: -65.4, tz: "America/New_York" } });
+    await api("/api/today/pick", "POST", { locked: [polo.id, jeans.id, shoes.id], weather: { temp: 55, wet: false } });
+    await api("/api/today/command", "POST", { do: "reject", why: "combo" });
+    await api("/api/favorites", "POST", { item_ids: [polo.id, jeans.id, shoes.id] });
+    await env.DB.prepare("INSERT INTO dislikes (item_ids) VALUES (?)").bind(JSON.stringify([jeans.id, shoes.id])).run();
     const before = await make();
+    expect(before.disliked).toHaveLength(1);
 
     await reset();
     await signIn();

@@ -1,8 +1,6 @@
 import type { Command, Mirrors } from "../shared/commands";
-import type { Favorite, Item, ItemFields, Settings, Wear, WearStats } from "../shared/items";
+import type { Favorite, Item, ItemFields, Settings, Wear, WearStats, Backup } from "../shared/items";
 import type { Place, Today, TripDay } from "../shared/picks";
-import type { Backup, Favorite, Item, ItemFields, Settings, Wear, WearStats } from "../shared/items";
-import type { Place, Today } from "../shared/picks";
 
 export interface PickInput {
   locked: number[];

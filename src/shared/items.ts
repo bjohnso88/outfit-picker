@@ -87,6 +87,8 @@ export interface Backup {
   /** Every one, oldest first. */
   wears: Wear[];
   favorites: Favorite[];
+  /** Looks never to suggest again. */
+  disliked: number[][];
   settings: Pick<Settings, "ai_cap_cents" | "style" | "runs" | "push_time"> & { place: Place | null };
 }
 
@@ -114,6 +116,8 @@ export function laundryWarning(items: Item[]): string | null {
     return [`${clean || "no"} clean ${name}`];
   });
   return low.length ? `Laundry soon: ${low.join(", ")} left.` : null;
+}
+
 /** True when every word typed starts a word in the item's name or details, so "nav pol" finds a navy polo. */
 export function matches(item: Item, search: string): boolean {
   const words = [item.name, item.type, item.color, item.color2, item.pattern, item.fit].join(" ").toLowerCase().split(/[^\p{L}\p{N}]+/u);

@@ -3,22 +3,23 @@ import type { Backup, Wear } from "../../shared/items";
 import type { AppEnv } from "../env";
 import { backupSchema } from "../schema";
 import { getSettings, setSetting, validTz } from "../settings";
-import { allFavorites } from "./favorites";
+import { allDislikes, allFavorites } from "./favorites";
 import { allItems } from "./items";
 
 export const backup = new Hono<AppEnv>();
 
 /** Everything you entered. Leaves out logins, paired mirrors and notification addresses. Photos are fetched one by one. */
 backup.get("/", async (c) => {
-  const [items, wears, favorites, { ai_cap_cents, style, runs, place, push_time }] = await Promise.all([
+  const [items, wears, favorites, disliked, { ai_cap_cents, style, runs, place, push_time }] = await Promise.all([
     allItems(c.env.DB),
     c.env.DB.prepare("SELECT w.id, w.worn_on, json_group_array(wi.item_id) AS item_ids FROM wears w JOIN wear_items wi ON wi.wear_id = w.id GROUP BY w.id ORDER BY w.worn_on, w.id")
       .all<{ id: number; worn_on: string; item_ids: string }>(),
     allFavorites(c.env.DB),
+    allDislikes(c.env.DB),
     getSettings(c.env.DB),
   ]);
   return c.json({
-    version: 1, made_at: new Date().toISOString(), items, favorites, settings: { ai_cap_cents, style, runs, place, push_time },
+    version: 1, made_at: new Date().toISOString(), items, favorites, disliked: disliked.map((d) => JSON.parse(d)), settings: { ai_cap_cents, style, runs, place, push_time },
     wears: wears.results.map((w): Wear => ({ ...w, item_ids: JSON.parse(w.item_ids) })),
   } satisfies Backup, 200, { "Cache-Control": "no-store" });
 });
@@ -44,14 +45,15 @@ backup.post("/", async (c) => {
   if (!parsed.success || (place && !validTz(place.tz))) return c.json({ error: "invalid", message: "That backup can't be read. It may be from a different version of the app." }, 400);
   const { DB } = c.env;
   if (await DB.prepare("SELECT 1 FROM items LIMIT 1").first()) return c.json({ error: "not_empty", message: "A backup can only be loaded into an empty closet." }, 409);
-  const { items, wears, favorites, settings } = parsed.data;
+  const { items, wears, favorites, disliked, settings } = parsed.data;
   await DB.batch([
     // History can outlive its clothes. Clear it, so old entries can't clash with the ones coming in.
-    ...["wears", "favorites", "picks"].map((t) => DB.prepare(`DELETE FROM ${t}`)),
+    ...["wears", "favorites", "dislikes", "picks"].map((t) => DB.prepare(`DELETE FROM ${t}`)),
     DB.prepare(`INSERT INTO items (${COLUMNS.join(", ")}) SELECT ${COLUMNS.map((k) => `value ->> '${k}'`).join(", ")} FROM json_each(?)`).bind(JSON.stringify(items)),
     DB.prepare("INSERT INTO wears (id, worn_on) SELECT value ->> 'id', value ->> 'worn_on' FROM json_each(?)").bind(JSON.stringify(wears)),
     DB.prepare("INSERT INTO wear_items (wear_id, item_id) SELECT w.value ->> 'id', i.value FROM json_each(?) w, json_each(w.value, '$.item_ids') i").bind(JSON.stringify(wears)),
     DB.prepare("INSERT INTO favorites (id, item_ids) SELECT value ->> 'id', value ->> 'item_ids' FROM json_each(?)").bind(JSON.stringify(favorites)),
+    DB.prepare("INSERT INTO dislikes (item_ids) SELECT value FROM json_each(?)").bind(JSON.stringify(disliked)),
     ...Object.entries(settings).map(([k, v]) => setSetting(DB, k, v === null ? "" : k === "place" ? JSON.stringify(v) : String(v))),
   ]);
   return c.body(null, 204);

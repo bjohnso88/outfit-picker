@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { laundryWarning, sortLaundry, type Favorite, type Item, type WearStats } from "../src/shared/items";
-import { matches, sortLaundry, type Favorite, type Item, type WearStats } from "../src/shared/items";
+import { laundryWarning, sortLaundry, matches, type Favorite, type Item, type WearStats } from "../src/shared/items";
 import type { Today } from "../src/shared/picks";
 import { addItem, aiReply, api, listItems, mockNet, reset, signIn, upload } from "./helpers";
 
@@ -114,6 +113,8 @@ describe("laundry warning", () => {
     expect(laundryWarning([...own("top", 3, 9), ...own("bottom", 2, 1), ...own("shoes", 0, 4)])).toBeNull();
     expect(laundryWarning([...own("top", 1, 5), ...own("bottom", 2, 3), ...own("socks", 0, 6)])).toBe("Laundry soon: 1 clean top, 2 clean bottoms, no clean pairs of socks left.");
   });
+});
+
 it("finds clothes by the start of any word in their details", () => {
   const polo = { name: "Knit polo", type: "top", color: "navy", color2: "white", pattern: "striped", fit: null } as Item;
   for (const s of ["", "  ", "polo", "NAV pol", "white, top", "stripe"]) expect(matches(polo, s), s).toBe(true);

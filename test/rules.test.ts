@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Item } from "../src/shared/items";
-import { buildOutfits, clashes, explain, favoriteFor, formalityFor, forPlans, swapsFor, type PickContext } from "../src/shared/rules";
-import { buildOutfits, clashes, explain, favoriteFor, formalityFor, planTrip, swapsFor, type PickContext } from "../src/shared/rules";
+import { buildOutfits, clashes, explain, favoriteFor, formalityFor, forPlans, lookKey, swapsFor, planTrip, type PickContext } from "../src/shared/rules";
 
 let nextId = 1;
 const item = (type: Item["type"], fields: Partial<Item> = {}): Item => ({
@@ -76,6 +75,9 @@ describe("clothes meant for a plan", () => {
     expect(forPlans(all, ["Tail gate at noon"])).toEqual([jersey]);
     expect(forPlans(all, ["Board games", "Gamestop run", ""])).toEqual([]);
     expect(forPlans(all, [])).toEqual([]);
+  });
+});
+
 describe("packing for a trip", () => {
   const days = (n: number, temp = 55) => Array.from({ length: n }, (_, d) => ({ day: `2026-06-1${d}`, temp, wet: false }));
   const packed = (plan: ReturnType<typeof planTrip>) => new Set(plan.flatMap((p) => p.outfit.map((i) => i.id)));
@@ -96,6 +98,14 @@ describe("packing for a trip", () => {
     const plan = planTrip([item("top"), item("bottom", { wash_every: 5 }), item("shoes")], days(2), 2);
     expect(plan[0].outfit).toHaveLength(3);
     expect(plan[1]).toMatchObject({ outfit: [], missing: ["All your tops need washing."] });
+  });
+
+  it("skips looks I turned down", () => {
+    const all = Object.values(closet());
+    const [{ outfit }] = planTrip(all, days(1), 2);
+    const [again] = planTrip(all, days(1), 2, [lookKey(outfit)]);
+    expect(again.outfit.length).toBeGreaterThan(0);
+    expect(lookKey(again.outfit)).not.toBe(lookKey(outfit));
   });
 
   it("packs for each day's own weather", () => {

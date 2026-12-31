@@ -60,12 +60,12 @@ export function Pack({ items }: { items: Item[] }) {
       if (!dates.length || dates.at(-1) !== end) throw new Error("Trips can be 1 to 14 days, ending on or after the first day.");
       const byHand = weather !== "forecast";
       if (!byHand && !place) throw new Error("Search for where you're going first, or choose the weather yourself.");
-      const { runs } = await api.settings();
+      const [{ runs }, disliked] = await Promise.all([api.settings(), api.disliked()]);
       // A temperature chosen by hand already means what it should feel like to you.
       const days = byHand ? dates.map((day) => ({ day, temp: TYPICAL[Number(weather)], wet: false }))
         : (await api.tripWeather(place!, start, end)).map((d) => ({ ...d, temp: d.temp + runs * RUNS_DEGREES }));
       const closet = wash ? items.map((i) => ({ ...i, dirty: false, wears_since: 0 })) : items;
-      keep({ days: planTrip(closet, days, formality).map((d) => ({ day: d.day, ids: d.outfit.map((i) => i.id), missing: d.missing })), packed: [] });
+      keep({ days: planTrip(closet, days, formality, disliked.map((ids) => JSON.stringify(ids))).map((d) => ({ day: d.day, ids: d.outfit.map((i) => i.id), missing: d.missing })), packed: [] });
     });
   };
 

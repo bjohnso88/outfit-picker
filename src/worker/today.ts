@@ -1,13 +1,9 @@
 // The daily pick: gathers weather, plans and laundry, lets the rules build outfits, then asks AI to rank them.
 import type { z } from "zod";
 import type { Command, REJECT } from "../shared/commands";
-import { FORMALITY, type Item } from "../shared/items";
-import type { Command } from "../shared/commands";
 import { FORMALITY, laundryWarning, type Item } from "../shared/items";
 import type { DayEvent, Option, Pick, Today } from "../shared/picks";
-import { buildOutfits, contextFor, explain, favoriteFor, formalityFor, lookIds, lookKey, outfitKey, swapsFor, TYPICAL, warmthFor, type PickContext } from "../shared/rules";
-import { buildOutfits, contextFor, explain, favoriteFor, formalityFor, forPlans, lookIds, outfitKey, swapsFor, type PickContext } from "../shared/rules";
-import { buildOutfits, contextFor, explain, favoriteFor, formalityFor, lookIds, outfitKey, RUNS_DEGREES, swapsFor, type PickContext } from "../shared/rules";
+import { buildOutfits, contextFor, explain, favoriteFor, formalityFor, lookIds, lookKey, outfitKey, swapsFor, TYPICAL, warmthFor, forPlans, RUNS_DEGREES, type PickContext } from "../shared/rules";
 import { rankOutfits } from "./ai";
 import { sendToAll } from "./push";
 import { allDislikes, allFavorites, dislike } from "./routes/favorites";
@@ -69,8 +65,6 @@ export async function makePick(env: Env, input: z.output<typeof pickSchema>, ret
     formality: input.formality ?? today.formality, day: today.day, lastWorn: await lastWorn(env.DB), disliked: await allDislikes(env.DB),
   };
   const before = input.fresh ? today.pick?.seen ?? [] : [];
-  const { outfits, missing, notes } = buildOutfits(items, ctx, input.locked, before);
-  if (retry?.keepOld && !outfits.length) throw new PickError(`Nothing else works. ${missing.join(" ")}`);
   const build = () => {
     const ctx = input.formality ? base : contextFor(locked, base);
     return { ctx, ...buildOutfits(items, ctx, locked.map((i) => i.id), before) };
@@ -84,15 +78,14 @@ export async function makePick(env: Env, input: z.output<typeof pickSchema>, ret
     built = build();
   }
   const { ctx, outfits, missing, notes } = built;
+  if (retry?.keepOld && !outfits.length) throw new PickError(`Nothing else works. ${missing.join(" ")}`);
   const lockedIds = locked.map((i) => i.id);
 
   const byRules = (list: Item[][]): Option[] => list.map((o) => ({ item_ids: o.map((i) => i.id), reason: explain(o, ctx) }));
   // Plans go to AI only as a dress level. Event titles stay in this app.
   const ranked = outfits.length ? await rankOutfits(env, {
-    outfits, style: settings.style, locked: input.locked,
-    weather: `feels like ${Math.round(retry?.temp ?? conditions.temp)}°F, ${conditions.wet ? "wet" : "dry"}`, plans: FORMALITY[ctx.formality - 1],
     outfits, style: settings.style, locked: lockedIds,
-    weather: `feels like ${Math.round(conditions.temp)}°F, ${conditions.wet ? "wet" : "dry"}`, plans: FORMALITY[ctx.formality - 1],
+    weather: `feels like ${Math.round(retry?.temp ?? conditions.temp)}°F, ${conditions.wet ? "wet" : "dry"}`, plans: FORMALITY[ctx.formality - 1],
   }) : null;
   const itemsOf = (o: Option) => o.item_ids.map((id) => items.find((i) => i.id === id)!);
   // A favorite that suits the day goes first, and the others make up the rest.

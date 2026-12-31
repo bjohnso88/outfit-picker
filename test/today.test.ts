@@ -280,6 +280,9 @@ describe("undo", () => {
     await call("/command", { do: "undo" });
     expect(await env.DB.prepare("SELECT count(*) AS n FROM wears").first("n")).toBe(1);
     expect((await listItems()).find((i) => i.id === top)).toMatchObject({ dirty: false, wears_since: 0 });
+  });
+});
+
 describe("not this one", () => {
   const reject = (why: string) => call("/command", { do: "reject", why });
   const coreOf = (item_ids: number[]) => [...item_ids].sort().join();
