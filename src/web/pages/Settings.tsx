@@ -11,6 +11,7 @@ export function Settings({ onSignOut }: { onSignOut: () => void }) {
   const [places, setPlaces] = useState<Place[] | null>(null);
   const [saved, setSaved] = useState(""); // which section just saved, and what to say
   const [error, setError] = useState("");
+  const [calendarKey, setCalendarKey] = useState("");
 
   useEffect(() => {
     api.settings().then((d) => { setS(d); setCap((d.ai_cap_cents / 100).toFixed(2)); }).catch((err: Error) => setError(err.message));
@@ -83,6 +84,19 @@ export function Settings({ onSignOut }: { onSignOut: () => void }) {
           <p className="muted">On iPhone, add this app to your Home Screen first and open it from there. It can arrive up to 15 minutes late.</p>
         </>
       ) : <p className="muted">Not set up on the server yet.</p>}
+
+      <h2>Calendar</h2>
+      <p className="muted">An iPhone Shortcut can add today's calendar events to your plans each morning. <a href="https://github.com/bjohnso88/outfit-picker/blob/main/docs/calendar-setup.md" target="_blank" rel="noreferrer">Setup steps</a></p>
+      {calendarKey && (
+        <>
+          <label>Your calendar key, shown only once<input readOnly value={calendarKey} onFocus={(e) => e.target.select()} /></label>
+          <button className="primary" onClick={() => run("Copied.", () => navigator.clipboard.writeText(calendarKey))}>Copy key</button>
+        </>
+      )}
+      <div className="row wide">
+        <button onClick={() => (!s.calendar || confirm("Make a new key? The one in your Shortcut will stop working.")) && void run("", async () => { setCalendarKey((await api.makeCalendarKey()).token); setS({ ...s, calendar: true }); })}>{s.calendar ? "Make a new key" : "Make a calendar key"}</button>
+        {s.calendar && <button className="danger" onClick={() => confirm("Disconnect your calendar? This also removes its plans from today.") && void run("Calendar disconnected.", async () => { await api.removeCalendarKey(); setCalendarKey(""); setS({ ...s, calendar: false }); })}>Disconnect</button>}
+      </div>
 
       <h2>Mirror</h2>
       <a className="button" href="#/mirror">Pair or control the mirror</a>

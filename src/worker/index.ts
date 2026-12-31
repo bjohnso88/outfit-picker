@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { login, logoutAll, requireLogin, sameOrigin } from "./auth";
 import type { AppEnv } from "./env";
 import { mirrorHub } from "./mirror";
+import { calendar, calendarKey } from "./routes/calendar";
 import { favorites } from "./routes/favorites";
 import { items } from "./routes/items";
 import { mirror, mirrors } from "./routes/mirror";
@@ -15,8 +16,9 @@ const app = new Hono<AppEnv>();
 app.use("/api/*", sameOrigin);
 app.post("/api/login", login);
 
-// Has its own, more limited token.
+// These have their own, more limited tokens.
 app.route("/api/mirror", mirror);
+app.route("/api/calendar", calendar);
 
 // Everything registered below this line needs a login.
 app.use("/api/*", requireLogin);
@@ -30,6 +32,7 @@ app.route("/api/items", items);
 app.route("/api/wears", wears);
 app.route("/api/favorites", favorites);
 app.route("/api/today", today);
+app.route("/api/settings/calendar", calendarKey);
 app.route("/api/settings", settings);
 app.route("/api/mirrors", mirrors);
 
