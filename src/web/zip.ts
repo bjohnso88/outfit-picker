@@ -49,3 +49,29 @@ export class Zip {
     return new Blob([...this.#parts, index, pack([[0x06054b50, 4], [0, 2], [0, 2], [this.#count, 2], [this.#count, 2], [index.size, 4], [this.#size, 4], [0, 2]])], { type: "application/zip" });
   }
 }
+
+/** Reads a zip made by the class above. Anything compressed or damaged is refused. */
+export async function readZip(file: Blob): Promise<Map<string, Blob>> {
+  const bad = () => new Error("That isn't a backup from this app, or it's damaged.");
+  const view = async (from: number, to: number) => {
+    if (from < 0 || to > file.size) throw bad();
+    return new DataView(await file.slice(from, to).arrayBuffer());
+  };
+  const end = await view(file.size - 22, file.size);
+  if (end.getUint32(0, true) !== 0x06054b50) throw bad();
+  const start = end.getUint32(16, true);
+  const index = await view(start, start + end.getUint32(12, true));
+  const files = new Map<string, Blob>();
+  for (let at = 0, n = end.getUint16(10, true); n > 0; n--) {
+    if (at + 46 > index.byteLength || index.getUint32(at, true) !== 0x02014b50 || index.getUint16(at + 10, true) !== 0) throw bad();
+    const [crc, size, nameLength, from] = [index.getUint32(at + 16, true), index.getUint32(at + 24, true), index.getUint16(at + 28, true), index.getUint32(at + 42, true)];
+    if (at + 46 + nameLength > index.byteLength) throw bad();
+    const name = new TextDecoder().decode(new Uint8Array(index.buffer, at + 46, nameLength));
+    const data = from + 30 + nameLength;
+    const bytes = new Uint8Array((await view(data, data + size)).buffer);
+    if (crc32(bytes) !== crc) throw bad();
+    files.set(name, file.slice(data, data + size));
+    at += 46 + nameLength;
+  }
+  return files;
+}

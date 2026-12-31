@@ -113,3 +113,5 @@ input, select, textarea { width: 100%; min-height: 44px; padding: 8px 12px; font
 .problem { overflow-wrap: anywhere; }
 .bin { margin-top: 20px; }
 .bin-line { display: block; font-weight: 400; margin-top: 6px; }
+label.button.plain { color: var(--text); }
+label.button.plain { margin-top: 10px; }

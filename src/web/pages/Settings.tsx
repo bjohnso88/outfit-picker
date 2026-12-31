@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import type { Settings as Data } from "../../shared/items";
 import type { Place } from "../../shared/picks";
 import { api } from "../api";
-import { makeBackup, saveFile } from "../backup";
+import { loadBackup, makeBackup, saveFile } from "../backup";
 import { subscribe } from "../push";
 
 export function Settings({ onSignOut }: { onSignOut: () => void }) {
@@ -13,6 +13,7 @@ export function Settings({ onSignOut }: { onSignOut: () => void }) {
   const [saved, setSaved] = useState(""); // which section just saved, and what to say
   const [error, setError] = useState("");
   const [backup, setBackup] = useState<File | string | null>(null); // the file once ready, or progress until then
+  const [restoring, setRestoring] = useState("");
 
   useEffect(() => {
     api.settings().then((d) => { setS(d); setCap((d.ai_cap_cents / 100).toFixed(2)); }).catch((err: Error) => setError(err.message));
@@ -100,7 +101,7 @@ export function Settings({ onSignOut }: { onSignOut: () => void }) {
       </form>
 
       <h2>Backup</h2>
-      <p className="muted">One zip file with every photo, your item details, wear history, favorites and settings. It's private, so keep it somewhere safe. The app can't load a backup yet.</p>
+      <p className="muted">One zip file with every photo, your item details, wear history, favorites and settings. It's private, so keep it somewhere safe.</p>
       {backup instanceof File
         ? <button className="primary" onClick={() => run("", () => saveFile(backup))}>Save {backup.name} ({(backup.size / 1e6).toFixed(1)} MB)</button>
         : (
@@ -116,6 +117,22 @@ export function Settings({ onSignOut }: { onSignOut: () => void }) {
             }
           })}>{backup ?? "Make a backup"}</button>
         )}
+      <p><label className={restoring ? "button disabled" : "button plain"}>{restoring || "Load a backup"}
+        <input type="file" accept=".zip,application/zip" className="visually-hidden" disabled={!!restoring} onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (file) void run("", async () => {
+            setRestoring("Checking the file…");
+            try {
+              await loadBackup(file, (done, total) => setRestoring(`Photo ${done + 1} of ${total}…`));
+              location.assign("/");
+            } finally {
+              setRestoring("");
+            }
+          });
+        }} />
+      </label></p>
+      <p className="muted">Loading one only works while your closet is empty. It also replaces your settings.</p>
 
       <h2>Devices</h2>
       <p className="muted">Lost a phone? This signs out every device, including this one.</p>
