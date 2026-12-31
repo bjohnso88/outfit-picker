@@ -1,6 +1,6 @@
 import type { Command, Mirrors } from "../shared/commands";
-import type { Favorite, Item, ItemFields, Settings, Wear, WearStats } from "../shared/items";
-import type { Place, Today } from "../shared/picks";
+import type { Favorite, Item, ItemFields, Settings, Wear, WearStats, Backup } from "../shared/items";
+import type { Place, Today, TripDay } from "../shared/picks";
 
 export interface PickInput {
   locked: number[];
@@ -53,13 +53,22 @@ export const api = {
   favorites: () => request<Favorite[]>("/favorites"),
   addFavorite: (item_ids: number[]) => request<Favorite[]>("/favorites", "POST", { item_ids }),
   removeFavorite: (id: number) => request<Favorite[]>(`/favorites/${id}`, "DELETE"),
+  disliked: () => request<number[][]>("/favorites/disliked"),
+  allowLook: (item_ids: number[]) => request<void>("/favorites/allow", "POST", { item_ids }),
   stats: () => request<WearStats>("/wears/stats"),
   wears: () => request<Wear[]>("/wears"),
   wore: (worn_on: string, item_ids: number[]) => request<{ dirty_ids: number[] }>("/wears", "POST", { worn_on, item_ids }),
   deleteWear: (id: number) => request<void>(`/wears/${id}`, "DELETE"),
+  backup: () => request<Backup>("/backup"),
+  restorePhoto: (key: string, photo: Blob) => request<void>(`/backup/photos/${encodeURIComponent(key)}`, "PUT", photo),
+  checkBackup: (data: Blob) => request<void>("/backup?check", "POST", data),
+  restore: (data: Blob) => request<void>("/backup", "POST", data),
   settings: () => request<Settings>("/settings"),
   saveSettings: (change: Partial<Pick<Settings, "ai_cap_cents" | "style" | "runs" | "push_time">> & { place?: Place }) => request<void>("/settings", "PUT", change),
   places: (q: string) => request<Place[]>(`/settings/places?q=${encodeURIComponent(q)}`),
+  makeCalendarKey: () => request<{ token: string }>("/settings/calendar", "POST"),
+  removeCalendarKey: () => request<void>("/settings/calendar", "DELETE"),
+  tripWeather: (place: Place, start: string, end: string) => request<TripDay[]>("/settings/trip-weather", "POST", { place, start, end }),
   savePush: (sub: PushSubscriptionJSON) => request<void>("/settings/push", "POST", sub),
   testPush: () => request<{ sent: number }>("/settings/push/test", "POST"),
   today: () => request<Today>(`/today?tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`),

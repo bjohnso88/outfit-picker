@@ -1,5 +1,6 @@
 // Picks outfits with plain rules, no AI. Everything here is pure, so it works the same offline and in tests.
-import { FORMALITY, WARMTH, type Item, type ItemType } from "./items";
+import { FORMALITY, getsDirty, WARMTH, type Item, type ItemType } from "./items";
+import type { TripDay } from "./picks";
 
 export interface PickContext {
   /** Feels-like °F, already adjusted for running warm or cold. */
@@ -11,7 +12,12 @@ export interface PickContext {
   day: string;
   /** Item id to the last day it was worn. */
   lastWorn: Record<number, string>;
+  /** Looks the owner turned down for good, as lookKey. */
+  disliked?: string[];
 }
+
+/** How much warmer it feels to someone who runs warm. */
+export const RUNS_DEGREES = 8;
 
 export interface BuildResult {
   outfits: Item[][];
@@ -31,6 +37,12 @@ const ORDER: ItemType[] = ["outerwear", "layer", "top", "bottom", "socks", "shoe
 /** Same five steps as an item's warmth: 1 hot days to 5 deep cold. */
 export const warmthFor = (temp: number) => (temp >= 80 ? 1 : temp >= 65 ? 2 : temp >= 50 ? 3 : temp >= 32 ? 4 : 5);
 
+/** A typical temperature for each step, warmest first. */
+export const TYPICAL = [85, 72, 57, 40, 15];
+
+/** The temperature some warmth steps away, or undefined past either end. */
+export const shiftTemp = (temp: number, steps: number): number | undefined => (steps ? TYPICAL[warmthFor(temp) - 1 + steps] : temp);
+
 const EVENT_FORMALITY: [RegExp, number][] = [
   [/\b(wedding|funeral|gala|black tie|formal)\b/i, 5],
   [/\b(interview|presentation|court|conference|board)\b/i, 4],
@@ -42,6 +54,15 @@ const EVENT_FORMALITY: [RegExp, number][] = [
 export function formalityFor(titles: string[]): number {
   const levels = titles.map((t) => EVENT_FORMALITY.find(([re]) => re.test(t))?.[1] ?? 2);
   return levels.length ? Math.max(...levels) : 2;
+}
+
+const words = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+/** Clean items meant for something in today's plans, at most one of each type. Matches whole words only. */
+export function forPlans(items: Item[], titles: string[]): Item[] {
+  const plans = titles.map((t) => ` ${words(t)} `);
+  const meant = items.filter((i) => !i.draft && !i.dirty && i.wear_for?.split(",").map(words).some((w) => w && plans.some((p) => p.includes(` ${w} `))));
+  return meant.filter((i, n) => meant.findIndex((m) => m.type === i.type) === n);
 }
 
 // ---------- colors and patterns ----------
@@ -137,11 +158,11 @@ export const outfitKey = (outfit: Item[]) => outfit.filter((i) => i.type !== "so
 
 /**
  * Complete outfits, best and most different first. Locked items are in every one, whatever the rules say about them.
+ * Use contextFor first if the formality should follow the locked items.
  * Outfits in `seen` are left out until there's nothing new left to show.
  */
-export function buildOutfits(items: Item[], context: PickContext, lockedIds: number[] = [], seen: string[] = [], limit = 6): BuildResult {
+export function buildOutfits(items: Item[], ctx: PickContext, lockedIds: number[] = [], seen: string[] = [], limit = 6): BuildResult {
   const locked = items.filter((i) => lockedIds.includes(i.id));
-  const ctx = contextFor(locked, context);
   const t = warmthFor(ctx.temp);
   const has = (type: ItemType) => locked.some((i) => i.type === type);
   const missing: string[] = [];
@@ -170,13 +191,15 @@ export function buildOutfits(items: Item[], context: PickContext, lockedIds: num
   // On a mild day a warm top or a layer is enough; both is too much.
   const tooWarm = (outfit: Item[]) => t === 3 && outfit.some((i) => i.type === "layer" && !lockedIds.includes(i.id)) && outfit.some((i) => i.type === "top" && i.warmth! >= 3);
 
+  let disliked = false;
   const search = (lists: (Item | null)[][], stopAt: number) => {
     const out: { outfit: Item[]; score: number }[] = [];
     let steps = 0;
     const walk = (n: number, chosen: Item[]) => {
       if (out.length >= stopAt || ++steps > 60_000) return;
       if (n === lists.length) {
-        if (!tooWarm(chosen)) out.push({ outfit: chosen, score: outfitScore(chosen, ctx) });
+        if (ctx.disliked?.includes(lookKey(chosen))) disliked = true;
+        else if (!tooWarm(chosen)) out.push({ outfit: chosen, score: outfitScore(chosen, ctx) });
         return;
       }
       for (const next of lists[n]) {
@@ -196,7 +219,7 @@ export function buildOutfits(items: Item[], context: PickContext, lockedIds: num
   let found = search(cut, Infinity);
   // Only if the best few all clash with each other: look through everything for one that works.
   if (!found.length) found = search(slots, 20);
-  if (!found.length) return { outfits: [], missing: ["Your clean clothes that suit today clash in color or pattern. A plain piece in a neutral color would fix it."], notes };
+  if (!found.length) return { outfits: [], missing: [disliked ? "The only outfits left for today are ones you said don't go together." : "Your clean clothes that suit today clash in color or pattern. A plain piece in a neutral color would fix it."], notes };
 
   const unseen = found.filter((f) => !seen.includes(outfitKey(f.outfit)));
   if (unseen.length) found = unseen;
@@ -229,6 +252,8 @@ export const COMPLETE: ItemType[] = ["top", "bottom", "shoes"];
 /** The pieces that make a look. The coat and socks depend on the day. */
 export const lookIds = (outfit: Item[]) => outfit.filter((i) => i.type !== "outerwear" && i.type !== "socks").map((i) => i.id).sort((a, b) => a - b);
 
+export const lookKey = (outfit: Item[]) => JSON.stringify(lookIds(outfit));
+
 /** The best favorite for the day with a coat and socks added, or null. Not one whose top was worn this past week. */
 export function favoriteFor(items: Item[], ctx: PickContext, lockedIds: number[], favorites: number[][], seen: string[] = []): Item[] | null {
   const cold = warmthFor(ctx.temp) >= 4;
@@ -245,6 +270,25 @@ export function favoriteFor(items: Item[], ctx: PickContext, lockedIds: number[]
     return seen.includes(outfitKey(outfit)) ? [] : [{ outfit, score: outfitScore(outfit, ctx) }];
   });
   return fits.sort((a, b) => a.score - b.score)[0]?.outfit ?? null;
+}
+
+/**
+ * An outfit for each day of a trip, reusing what's already packed when it still looks good.
+ * Nothing is worn more times than it can go between washes. `notes` says why a day has no outfit, or what its outfit is short of.
+ */
+export function planTrip(items: Item[], days: TripDay[], formality: number, disliked: string[] = []): { day: TripDay; outfit: Item[]; notes: string[] }[] {
+  const worn = new Map<number, number>();
+  return days.map((day, n) => {
+    const left = items.map((i) => (getsDirty(i) && i.wears_since + (worn.get(i.id) ?? 0) >= i.wash_every ? { ...i, dirty: true } : i));
+    const ctx: PickContext = { ...day, formality, lastWorn: {}, disliked };
+    const { outfits, missing, notes } = buildOutfits(left, ctx, [], [], 40);
+    const wearsLeft = (i: Item) => Math.min(getsDirty(i) ? i.wash_every - i.wears_since : Infinity, days.length - n);
+    // One more piece to carry counts about as much as something a bit too warm and a bit too dressy. Pieces that will last the trip get a head start.
+    const cost = (o: Item[]) => outfitScore(o, ctx) + o.reduce((sum, i) => sum + (worn.has(i.id) ? 0 : 3 + 1 / wearsLeft(i)), 0);
+    const outfit = outfits.map((o) => ({ o, cost: cost(o) })).sort((a, b) => a.cost - b.cost)[0]?.o ?? [];
+    for (const i of outfit) worn.set(i.id, (worn.get(i.id) ?? 0) + 1);
+    return { day, outfit, notes: [...missing, ...notes] };
+  });
 }
 
 /** Other pieces that could take one item's place while everything else stays put, best first. */

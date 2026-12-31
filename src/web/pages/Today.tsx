@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { FORMALITY, sortLaundry, WARMTH, type Item } from "../../shared/items";
+import { REJECT } from "../../shared/commands";
+import { FORMALITY, sortLaundry, WARMTH, laundryWarning, type Item } from "../../shared/items";
 import type { Today as TodayData } from "../../shared/picks";
+import { TYPICAL as TEMPS, forPlans } from "../../shared/rules";
 import { api, photoUrl, prettyTime, type PickInput } from "../api";
 import { FavoriteButton, useFavorites } from "../favorites";
-
-/** A typical temperature for each step, for days with no forecast. */
-const TEMPS = [85, 72, 57, 40, 15];
 
 export function Today({ items, reload }: { items: Item[]; reload: () => Promise<void> }) {
   const [data, setData] = useState<TodayData | null>(null);
@@ -31,20 +30,30 @@ export function Today({ items, reload }: { items: Item[]; reload: () => Promise<
     }
   }, []);
 
+  const load = useCallback(() => run("Loading…", async () => {
+    const today = await api.today();
+    // Nothing picked yet, or the closet may have changed since nothing could be: pick now.
+    const needsPick = !today.pick || (!today.pick.options.length && !today.pick.worn);
+    return needsPick && today.weather ? api.pick({ locked: today.pick?.locked ?? [] }) : today;
+  }), [run]);
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    void run("Loading…", async () => {
-      const today = await api.today();
-      // Nothing picked yet, or the closet may have changed since nothing could be: pick now.
-      const needsPick = !today.pick || (!today.pick.options.length && !today.pick.worn);
-      return needsPick && today.weather ? api.pick({ locked: today.pick?.locked ?? [] }) : today;
-    });
-  }, [run]);
+    void load();
+  }, [load]);
+
+  // iPhones keep the app open in the background for days, so coming back may mean a new day.
+  useEffect(() => {
+    const back = () => { if (document.visibilityState === "visible" && !busy) void load(); };
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
+  }, [busy, load]);
 
   if (!data) return <><h1>Today</h1>{error ? <p className="error" role="alert">{error}</p> : <p className="muted" role="status">Choosing an outfit…</p>}</>;
 
   const { weather, pick, events } = data;
+  const laundry = laundryWarning(items);
+  const meant = forPlans(items, events.map((e) => e.title));
   const byId = new Map(items.map((i) => [i.id, i]));
   const names = (ids: number[]) => ids.map((id) => byId.get(id)?.name).filter(Boolean).join(", ");
   const repick = (over: Partial<PickInput> = {}) => run("Choosing outfits…", () => api.pick({ locked: pick?.locked ?? [], weather: weather ? null : manual, ...over }));
@@ -53,13 +62,13 @@ export function Today({ items, reload }: { items: Item[]; reload: () => Promise<
     e.preventDefault();
     if (await run("Saving…", () => api.addEvent(title, start || null))) { setTitle(""); setStart(""); }
   }
-  async function wore() {
-    if (await run("Logging…", () => api.command({ do: "wore" }))) await reload();
+  async function log(command: "wore" | "undo") {
+    if (await run(command === "wore" ? "Logging…" : "Undoing…", () => api.command({ do: command }))) await reload();
   }
 
   return (
     <>
-      <header className="row"><h1>Today</h1><a href="#/mirror">Mirror</a></header>
+      <header className="row"><h1>Today</h1><span><a href="#/pack">Pack</a> &nbsp; <a href="#/mirror">Mirror</a></span></header>
       {weather
         ? <p className="weather"><strong>{weather.now}°</strong> {weather.summary} <span className="muted">High {weather.high}°, low {weather.low}°{weather.wet ? ", wet at times" : ""}</span></p>
         : (
@@ -79,6 +88,8 @@ export function Today({ items, reload }: { items: Item[]; reload: () => Promise<
 
       {(error || fav.error) && <p className="error" role="alert">{error || fav.error}</p>}
       {busy && <p className="muted" role="status">{busy}</p>}
+
+      {laundry && <p className="muted">{laundry} <a href="#/closet">Open closet</a></p>}
 
       {pick && (
         <section aria-label="Outfits" aria-busy={!!busy}>
@@ -114,15 +125,25 @@ export function Today({ items, reload }: { items: Item[]; reload: () => Promise<
                 })}
               </div>
               {pick.worn
-                ? <p className="notice" role="status">Logged as worn today. <button onClick={() => repick({ locked: [] })} disabled={!!busy}>Pick another</button>
+                ? <p className="notice" role="status">Logged as worn today. {pick.undo && <button onClick={() => log("undo")} disabled={!!busy}>Undo</button>} <button onClick={() => repick({ locked: [] })} disabled={!!busy}>Pick another</button>
                   {sortLaundry(items.filter((i) => o.item_ids.includes(i.id))).map((b) => <span key={b.label} className="muted bin-line">{b.label}: {b.items.map((i) => i.name).join(", ")}</span>)}
                 </p>
                 : (
                   <div className="row wide">
-                    <button className="primary" disabled={!!busy} onClick={wore}>Wore it</button>
+                    <button className="primary" disabled={!!busy} onClick={() => log("wore")}>Wore it</button>
                     <button disabled={!!busy} onClick={() => repick({ fresh: true, formality: pick.formality })}>{pick.locked.length ? "More around these" : "New outfits"}</button>
                   </div>
                 )}
+              {!pick.worn && (
+                <details className="reject">
+                  <summary>Not this one</summary>
+                  <div className="chips" role="group" aria-label="What's wrong with it">
+                    {(Object.keys(REJECT) as (keyof typeof REJECT)[]).map((why) => (
+                      <button key={why} className="chip" disabled={!!busy} onClick={(e) => { const box = e.currentTarget.closest("details")!; void run("Finding something else…", () => api.command({ do: "reject", why })).then(() => { box.open = false; void fav.refresh(); }); }}>{REJECT[why]}</button>
+                    ))}
+                  </div>
+                </details>
+              )}
               <FavoriteButton outfit={o.item_ids.map((id) => byId.get(id)).filter((i) => i !== undefined)} favorites={fav.favorites} run={fav.run} />
             </article>
           ) : !pick.worn && (
@@ -148,6 +169,12 @@ export function Today({ items, reload }: { items: Item[]; reload: () => Promise<
         <label>Time<input type="time" value={start} onChange={(e) => setStart(e.target.value)} /></label>
         <button disabled={!!busy || !title.trim()}>Add</button>
       </form>
+      {pick && !pick.worn && meant.some((i) => !pick.options[pick.index]?.item_ids.includes(i.id)) && (
+        <div className="panel">
+          <p>For your plans: {names(meant.map((i) => i.id))}.</p>
+          <button disabled={!!busy} onClick={() => repick({ locked: meant.map((i) => i.id) })}>Build around {meant.length > 1 ? "these" : "this"}</button>
+        </div>
+      )}
       {pick && !pick.worn && pick.locked.length === 0 && data.formality !== pick.formality && (
         <div className="panel">
           <p>Your plans call for {FORMALITY[data.formality - 1].toLowerCase()}. These outfits are {FORMALITY[pick.formality - 1].toLowerCase()}.</p>

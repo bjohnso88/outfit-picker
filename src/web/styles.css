@@ -113,3 +113,13 @@ input, select, textarea { width: 100%; min-height: 44px; padding: 8px 12px; font
 .problem { overflow-wrap: anywhere; }
 .bin { margin-top: 20px; }
 .bin-line { display: block; font-weight: 400; margin-top: 6px; }
+.reject { margin-bottom: 14px; }
+.reject summary { min-height: 44px; line-height: 44px; font-weight: 600; cursor: pointer; }
+.reject .chips { flex-wrap: wrap; }
+.search { margin-bottom: 10px; }
+.spaced { margin-bottom: 14px; }
+.packing { margin-bottom: 14px; }
+.packing label { border-top: 1px solid var(--line); padding: 6px 0; }
+.packing img { width: 48px; height: 48px; object-fit: cover; border-radius: 10px; background: #545454; }
+.wear h3 { font-size: 1rem; margin: 0 0 8px; }
+label.button.plain { color: var(--text); margin-top: 10px; }

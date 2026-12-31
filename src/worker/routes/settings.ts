@@ -3,9 +3,9 @@ import type { Settings } from "../../shared/items";
 import { spentMicros } from "../ai";
 import type { AppEnv } from "../env";
 import { sendToAll } from "../push";
-import { settingsSchema, subSchema } from "../schema";
+import { settingsSchema, subSchema, tripSchema } from "../schema";
 import { getSettings, setSetting, validTz } from "../settings";
-import { findPlaces, roundPlace } from "../weather";
+import { findPlaces, roundPlace, tripWeather } from "../weather";
 
 export const settings = new Hono<AppEnv>();
 
@@ -14,6 +14,7 @@ settings.get("/", async (c) => {
   return c.json({
     ai_cap_cents: s.ai_cap_cents, ai_spent_cents: (await spentMicros(c.env.DB)) / 10_000, style: s.style, runs: s.runs,
     place: s.place?.name ?? null, push_time: s.push_time, vapid_key: c.env.VAPID_PUBLIC_KEY || null,
+    calendar: !!(await c.env.DB.prepare("SELECT 1 FROM sessions WHERE scope = 'calendar' AND expires_at > ?").bind(Date.now()).first()),
   } satisfies Settings);
 });
 
@@ -39,6 +40,19 @@ settings.get("/places", async (c) => {
   } catch (err) {
     console.error("Place search failed:", err);
     return c.json({ error: "unavailable", message: "Couldn't search for places. Try again in a minute." }, 502);
+  }
+});
+
+/** The trip itself isn't saved. */
+settings.post("/trip-weather", async (c) => {
+  const parsed = tripSchema.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success || !validTz(parsed.data.place.tz)) return c.json({ error: "invalid", message: "Trips can be 1 to 14 days, ending on or after the first day." }, 400);
+  const { place, start, end } = parsed.data;
+  try {
+    return c.json(await tripWeather(roundPlace(place), start, end));
+  } catch (err) {
+    console.error("Trip forecast failed:", err);
+    return c.json({ error: "unavailable", message: "There's no forecast for those dates. It only reaches about two weeks ahead. Choose the weather yourself instead." }, 502);
   }
 });
 

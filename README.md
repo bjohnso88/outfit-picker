@@ -2,6 +2,7 @@
 
 A private closet app: photograph your clothes, get a daily outfit from what's clean, and track what needs washing.
 A screen behind two-way glass can show the outfit, with your phone as the remote. See [mirror setup](docs/mirror-setup.md).
+A daily iPhone Shortcut can bring in your calendar. See [calendar setup](docs/calendar-setup.md).
 
 - Public demo, with a made-up closet: https://outfitpicker.bixjohnson.com/demo/
 - The app itself needs a login key.
