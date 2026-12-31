@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { FORMALITY, sortLaundry, WARMTH, type Item } from "../../shared/items";
+import { FORMALITY, laundryWarning, sortLaundry, WARMTH, type Item } from "../../shared/items";
 import type { Today as TodayData } from "../../shared/picks";
 import { api, photoUrl, prettyTime, type PickInput } from "../api";
 import { FavoriteButton, useFavorites } from "../favorites";
@@ -45,6 +45,7 @@ export function Today({ items, reload }: { items: Item[]; reload: () => Promise<
   if (!data) return <><h1>Today</h1>{error ? <p className="error" role="alert">{error}</p> : <p className="muted" role="status">Choosing an outfit…</p>}</>;
 
   const { weather, pick, events } = data;
+  const laundry = laundryWarning(items);
   const byId = new Map(items.map((i) => [i.id, i]));
   const names = (ids: number[]) => ids.map((id) => byId.get(id)?.name).filter(Boolean).join(", ");
   const repick = (over: Partial<PickInput> = {}) => run("Choosing outfits…", () => api.pick({ locked: pick?.locked ?? [], weather: weather ? null : manual, ...over }));
@@ -79,6 +80,8 @@ export function Today({ items, reload }: { items: Item[]; reload: () => Promise<
 
       {(error || fav.error) && <p className="error" role="alert">{error || fav.error}</p>}
       {busy && <p className="muted" role="status">{busy}</p>}
+
+      {laundry && <p className="muted">{laundry} <a href="#/closet">Open closet</a></p>}
 
       {pick && (
         <section aria-label="Outfits" aria-busy={!!busy}>

@@ -1,7 +1,7 @@
 // The daily pick: gathers weather, plans and laundry, lets the rules build outfits, then asks AI to rank them.
 import type { z } from "zod";
 import type { Command } from "../shared/commands";
-import { FORMALITY, type Item } from "../shared/items";
+import { FORMALITY, laundryWarning, type Item } from "../shared/items";
 import type { DayEvent, Option, Pick, Today } from "../shared/picks";
 import { buildOutfits, contextFor, explain, favoriteFor, formalityFor, lookIds, outfitKey, swapsFor, type PickContext } from "../shared/rules";
 import { rankOutfits } from "./ai";
@@ -201,9 +201,10 @@ export async function morningPush(env: Env): Promise<void> {
     if (!today.pick?.options.length) today = await makePick(env, { locked: [], fresh: false });
     const pick = today.pick!;
     const option = pick.options[pick.index];
-    const names = option && (await allItems(env.DB)).filter((i) => option.item_ids.includes(i.id)).map((i) => i.name);
+    const items = await allItems(env.DB);
+    const names = option && items.filter((i) => option.item_ids.includes(i.id)).map((i) => i.name);
     const weather = today.weather ? `${today.weather.now}° and ${today.weather.summary.toLowerCase()}. ` : "";
-    await sendToAll(env, { title: names ? "Today's outfit" : "No outfit for today", body: weather + (names ? names.join(", ") : pick.missing.join(" ")) });
+    await sendToAll(env, { title: names ? "Today's outfit" : "No outfit for today", body: weather + [names ? `${names.join(", ")}.` : pick.missing.join(" "), laundryWarning(items)].filter(Boolean).join(" ") });
   } catch (err) {
     console.error("Morning push failed, will try again:", err);
     await env.DB.prepare("DELETE FROM settings WHERE k = 'push_day'").run();
