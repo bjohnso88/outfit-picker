@@ -40,6 +40,10 @@ export const pickSchema = z.object({
   weather: z.object({ temp: z.number().min(-60).max(130), wet: z.boolean() }).nullish(),
 });
 
+/** Two weeks at most: the forecast doesn't go much further. */
+export const tripSchema = z.object({ place: settingsSchema.shape.place.unwrap(), start: z.iso.date(), end: z.iso.date() })
+  .refine(({ start, end }) => end >= start && Date.parse(end) - Date.parse(start) < 14 * 86_400_000);
+
 export const eventSchema = z.object({ title: z.string().trim().min(1).max(120), start: clock.nullable() });
 
 export const calendarSchema = z.object({ events: z.string().max(20_000) });

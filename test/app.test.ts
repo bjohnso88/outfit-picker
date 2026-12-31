@@ -22,6 +22,7 @@ describe("login", () => {
       ["GET", `/api/photos/${item.photo_key}`], ["POST", `/api/items/${item.id}/picture`], ["PUT", `/api/items/${item.id}/picture`], ["POST", "/api/items/dirty"], ["POST", "/api/items/link"], ["GET", "/api/favorites"], ["POST", "/api/favorites"], ["DELETE", "/api/favorites/1"], ["GET", "/api/favorites/disliked"], ["POST", "/api/favorites/allow"], ["GET", "/api/wears/stats"], ["POST", "/api/logout"], ["GET", "/api/today"], ["POST", "/api/today/pick"], ["POST", "/api/today/command"], ["GET", "/api/mirrors"], ["POST", "/api/mirrors"], ["DELETE", "/api/mirrors/0123456789abcdef"],
       ["GET", "/api/mirror/live"], ["POST", "/api/mirror/hello"], ["GET", `/api/mirror/photos/${item.photo_key}`],
       ["POST", "/api/today/events"], ["DELETE", "/api/today/events/1"], ["GET", "/api/settings/places?q=x"], ["POST", "/api/calendar"], ["POST", "/api/settings/calendar"], ["DELETE", "/api/settings/calendar"], ["POST", "/api/settings/push"], ["POST", "/api/settings/push/test"], ["GET", "/api/anything-else"],
+      ["POST", "/api/today/events"], ["DELETE", "/api/today/events/1"], ["GET", "/api/settings/places?q=x"], ["POST", "/api/settings/trip-weather"], ["POST", "/api/settings/push"], ["POST", "/api/settings/push/test"], ["GET", "/api/anything-else"],
     ];
     for (const [method, path] of routes) {
       expect((await send(path, { method })).status, `${method} ${path}`).toBe(401);

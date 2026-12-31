@@ -1,4 +1,4 @@
-import type { Place, Weather } from "../shared/picks";
+import type { Place, TripDay, Weather } from "../shared/picks";
 import { localNow, setSetting } from "./settings";
 
 const FRESH = 30 * 60_000;
@@ -36,7 +36,7 @@ async function fetchWeather(place: Place): Promise<Weather> {
     high: Math.round(f.daily.temperature_2m_max[0]),
     low: Math.round(f.daily.temperature_2m_min[0]),
     feels: Math.round(feels),
-    wet: hours.some((h) => f.hourly.precipitation_probability[h] >= 50 && f.hourly.weather_code[h] >= 51),
+    wet: hours.some((h) => isWet(f.hourly.precipitation_probability[h], f.hourly.weather_code[h])),
     summary: summaryFor(f.current.weather_code),
     place: place.name,
   };
@@ -58,6 +58,24 @@ export async function getWeather(db: D1Database, place: Place | null): Promise<W
     console.error("Weather failed:", err);
     return age < USABLE ? cached!.weather : null;
   }
+}
+
+const isWet = (chance: number, code: number) => chance >= 50 && code >= 51;
+
+/** What to dress for on each day of a trip. The forecast reaches about two weeks ahead. */
+export async function tripWeather(place: Place, start: string, end: string): Promise<TripDay[]> {
+  const query = new URLSearchParams({
+    latitude: String(place.lat), longitude: String(place.lon), timezone: place.tz, temperature_unit: "fahrenheit", start_date: start, end_date: end,
+    hourly: "apparent_temperature,precipitation_probability,weather_code",
+  });
+  const { hourly: h } = await getJson<Pick<Forecast, "hourly">>(`https://api.open-meteo.com/v1/forecast?${query}`);
+  const awake = h.time.map((t, n) => ({ day: t.slice(0, 10), hour: Number(t.slice(11, 13)), n })).filter(({ hour }) => hour >= 7 && hour <= 22);
+  return [...new Set(awake.map((a) => a.day))].map((day) => {
+    const hours = awake.filter((a) => a.day === day).map((a) => a.n);
+    const temp = hours.reduce((sum, n) => sum + h.apparent_temperature[n], 0) / hours.length;
+    if (!Number.isFinite(temp)) throw new Error("unexpected forecast");
+    return { day, temp: Math.round(temp), wet: hours.some((n) => isWet(h.precipitation_probability[n], h.weather_code[n])) };
+  });
 }
 
 /** Rounded to about 7 miles, so the exact spot is never stored or sent. */

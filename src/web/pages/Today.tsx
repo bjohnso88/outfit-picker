@@ -70,7 +70,7 @@ export function Today({ items, reload }: { items: Item[]; reload: () => Promise<
 
   return (
     <>
-      <header className="row"><h1>Today</h1><a href="#/mirror">Mirror</a></header>
+      <header className="row"><h1>Today</h1><span><a href="#/pack">Pack</a> &nbsp; <a href="#/mirror">Mirror</a></span></header>
       {weather
         ? <p className="weather"><strong>{weather.now}°</strong> {weather.summary} <span className="muted">High {weather.high}°, low {weather.low}°{weather.wet ? ", wet at times" : ""}</span></p>
         : (

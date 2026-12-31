@@ -1,5 +1,6 @@
 // Picks outfits with plain rules, no AI. Everything here is pure, so it works the same offline and in tests.
-import { FORMALITY, WARMTH, type Item, type ItemType } from "./items";
+import { FORMALITY, getsDirty, WARMTH, type Item, type ItemType } from "./items";
+import type { TripDay } from "./picks";
 
 export interface PickContext {
   /** Feels-like °F, already adjusted for running warm or cold. */
@@ -14,6 +15,9 @@ export interface PickContext {
   /** Looks the owner turned down for good, as lookKey. */
   disliked?: string[];
 }
+
+/** How much warmer it feels to someone who runs warm. */
+export const RUNS_DEGREES = 8;
 
 export interface BuildResult {
   outfits: Item[][];
@@ -263,6 +267,25 @@ export function favoriteFor(items: Item[], ctx: PickContext, lockedIds: number[]
     return seen.includes(outfitKey(outfit)) ? [] : [{ outfit, score: outfitScore(outfit, ctx) }];
   });
   return fits.sort((a, b) => a.score - b.score)[0]?.outfit ?? null;
+}
+
+/**
+ * An outfit for each day of a trip, reusing what's already packed when it still looks good.
+ * Nothing is worn more times than it can go between washes. A day with no outfit says why.
+ */
+export function planTrip(items: Item[], days: TripDay[], formality: number): { day: TripDay; outfit: Item[]; missing: string[] }[] {
+  const worn = new Map<number, number>();
+  return days.map((day, n) => {
+    const left = items.map((i) => (getsDirty(i) && i.wears_since + (worn.get(i.id) ?? 0) >= i.wash_every ? { ...i, dirty: true } : i));
+    const ctx: PickContext = { ...day, formality, lastWorn: {} };
+    const { outfits, missing } = buildOutfits(left, ctx, [], [], 40);
+    const wearsLeft = (i: Item) => Math.min(getsDirty(i) ? i.wash_every - i.wears_since : Infinity, days.length - n);
+    // One more piece to carry counts about as much as something a bit too warm and a bit too dressy. Pieces that will last the trip get a head start.
+    const cost = (o: Item[]) => outfitScore(o, ctx) + o.reduce((sum, i) => sum + (worn.has(i.id) ? 0 : 3 + 1 / wearsLeft(i)), 0);
+    const outfit = outfits.map((o) => ({ o, cost: cost(o) })).sort((a, b) => a.cost - b.cost)[0]?.o ?? [];
+    for (const i of outfit) worn.set(i.id, (worn.get(i.id) ?? 0) + 1);
+    return { day, outfit, missing };
+  });
 }
 
 /** Other pieces that could take one item's place while everything else stays put, best first. */

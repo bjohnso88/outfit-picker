@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Item } from "../src/shared/items";
 import { buildOutfits, clashes, explain, favoriteFor, formalityFor, forPlans, swapsFor, type PickContext } from "../src/shared/rules";
+import { buildOutfits, clashes, explain, favoriteFor, formalityFor, planTrip, swapsFor, type PickContext } from "../src/shared/rules";
 
 let nextId = 1;
 const item = (type: Item["type"], fields: Partial<Item> = {}): Item => ({
@@ -75,6 +76,33 @@ describe("clothes meant for a plan", () => {
     expect(forPlans(all, ["Tail gate at noon"])).toEqual([jersey]);
     expect(forPlans(all, ["Board games", "Gamestop run", ""])).toEqual([]);
     expect(forPlans(all, [])).toEqual([]);
+describe("packing for a trip", () => {
+  const days = (n: number, temp = 55) => Array.from({ length: n }, (_, d) => ({ day: `2026-06-1${d}`, temp, wet: false }));
+  const packed = (plan: ReturnType<typeof planTrip>) => new Set(plan.flatMap((p) => p.outfit.map((i) => i.id)));
+
+  it("reuses pieces, but never past their wears between washes", () => {
+    const tops = [item("top"), item("top", { color: "white" }), item("top", { color: "navy" }), item("top", { color: "cream" })];
+    const bottoms = [item("bottom", { wash_every: 3, wears_since: 1 }), item("bottom", { color: "tan" }), item("bottom", { color: "navy", wash_every: 3 })];
+    const shoes = [item("shoes"), item("shoes", { color: "white" }), item("shoes", { color: "brown" })];
+    const plan = planTrip([...tops, ...bottoms, ...shoes], days(4), 2);
+    expect(plan.every((p) => p.outfit.length)).toBe(true);
+    const wears = (i: Item) => plan.filter((p) => p.outfit.some((o) => o.id === i.id)).length;
+    for (const i of [...tops, ...bottoms]) expect(i.wears_since + wears(i)).toBeLessThanOrEqual(i.wash_every);
+    expect(shoes.filter(wears)).toHaveLength(1);
+    expect(packed(plan).size).toBeLessThanOrEqual(4 + 2 + 1);
+  });
+
+  it("says which day it ran out, and why", () => {
+    const plan = planTrip([item("top"), item("bottom", { wash_every: 5 }), item("shoes")], days(2), 2);
+    expect(plan[0].outfit).toHaveLength(3);
+    expect(plan[1]).toMatchObject({ outfit: [], missing: ["All your tops need washing."] });
+  });
+
+  it("packs for each day's own weather", () => {
+    const c = closet();
+    const [hot, cold] = planTrip(Object.values(c), [{ day: "2026-06-10", temp: 75, wet: false }, { day: "2026-06-11", temp: 38, wet: false }], 3);
+    expect(types(hot.outfit)).not.toContain("outerwear");
+    expect(types(cold.outfit)).toContain("outerwear");
   });
 });
 
