@@ -3,7 +3,7 @@ import type { z } from "zod";
 import type { Command } from "../shared/commands";
 import { FORMALITY, type Item } from "../shared/items";
 import type { DayEvent, Option, Pick, Today } from "../shared/picks";
-import { buildOutfits, contextFor, explain, favoriteFor, formalityFor, lookIds, outfitKey, swapsFor, type PickContext } from "../shared/rules";
+import { buildOutfits, contextFor, explain, favoriteFor, formalityFor, lookIds, outfitKey, RUNS_DEGREES, swapsFor, type PickContext } from "../shared/rules";
 import { rankOutfits } from "./ai";
 import { sendToAll } from "./push";
 import { allFavorites } from "./routes/favorites";
@@ -15,8 +15,6 @@ import { getWeather } from "./weather";
 
 /** A problem to show the person as is. */
 export class PickError extends Error {}
-
-const RUNS_DEGREES = 8;
 
 async function loadPick(db: D1Database, day: string, items: Item[]): Promise<Today["pick"]> {
   const row = await db.prepare("SELECT json, worn FROM picks WHERE day = ?").bind(day).first<{ json: string; worn: number }>();

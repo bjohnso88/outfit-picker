@@ -236,6 +236,32 @@ describe("location", () => {
   });
 });
 
+describe("trip forecast", () => {
+  const trip = async (over = {}) => {
+    const res = await api("/api/settings/trip-weather", "POST", { place: PLACE, start: "2026-06-10", end: "2026-06-11", ...over });
+    return { status: res.status, body: await res.json() };
+  };
+
+  it("averages each waking day, and sends only the rough place", async () => {
+    const time = ["2026-06-10", "2026-06-11"].flatMap((d) => Array.from({ length: 24 }, (_, h) => `${d}T${String(h).padStart(2, "0")}:00`));
+    // Freezing, wet nights shouldn't count.
+    const night = (t: string) => Number(t.slice(11, 13)) < 7;
+    weather = () => Response.json({ hourly: {
+      time, apparent_temperature: time.map((t) => (night(t) ? 0 : t < "2026-06-11" ? 70 : 50)),
+      precipitation_probability: time.map((t) => (night(t) || t === "2026-06-11T15:00" ? 90 : 0)), weather_code: time.map(() => 61),
+    } });
+    expect(await trip()).toEqual({ status: 200, body: [{ day: "2026-06-10", temp: 70, wet: false }, { day: "2026-06-11", temp: 50, wet: true }] });
+    expect(weatherUrls.at(-1)).toContain("latitude=12.3&longitude=-65.4");
+  });
+
+  it("refuses bad dates, and explains when there's no forecast", async () => {
+    expect((await trip({ end: "2026-06-09" })).status).toBe(400);
+    expect((await trip({ end: "2026-06-24" })).status).toBe(400);
+    weather = () => new Response("{}", { status: 400 });
+    expect(await trip()).toMatchObject({ status: 502, body: { message: expect.stringContaining("two weeks") } });
+  });
+});
+
 describe("morning notification", () => {
   const at = (iso: string) => vi.useFakeTimers({ now: new Date(iso), toFake: ["Date"] });
   async function subscribe() {

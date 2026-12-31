@@ -9,6 +9,15 @@ export interface Weather {
   place: string;
 }
 
+/** What to dress for on one day of a trip. */
+export interface TripDay {
+  /** YYYY-MM-DD */
+  day: string;
+  /** Average feels-like °F for the waking day. */
+  temp: number;
+  wet: boolean;
+}
+
 export interface DayEvent {
   id: number;
   start: string | null;

@@ -1,6 +1,6 @@
 import type { Command, Mirrors } from "../shared/commands";
 import type { Favorite, Item, ItemFields, Settings, Wear, WearStats } from "../shared/items";
-import type { Place, Today } from "../shared/picks";
+import type { Place, Today, TripDay } from "../shared/picks";
 
 export interface PickInput {
   locked: number[];
@@ -60,6 +60,7 @@ export const api = {
   settings: () => request<Settings>("/settings"),
   saveSettings: (change: Partial<Pick<Settings, "ai_cap_cents" | "style" | "runs" | "push_time">> & { place?: Place }) => request<void>("/settings", "PUT", change),
   places: (q: string) => request<Place[]>(`/settings/places?q=${encodeURIComponent(q)}`),
+  tripWeather: (place: Place, start: string, end: string) => request<TripDay[]>("/settings/trip-weather", "POST", { place, start, end }),
   savePush: (sub: PushSubscriptionJSON) => request<void>("/settings/push", "POST", sub),
   testPush: () => request<{ sent: number }>("/settings/push/test", "POST"),
   today: () => request<Today>(`/today?tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`),

@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { FORMALITY, sortLaundry, WARMTH, type Item } from "../../shared/items";
 import type { Today as TodayData } from "../../shared/picks";
+import { TYPICAL as TEMPS } from "../../shared/rules";
 import { api, photoUrl, prettyTime, type PickInput } from "../api";
 import { FavoriteButton, useFavorites } from "../favorites";
-
-/** A typical temperature for each step, for days with no forecast. */
-const TEMPS = [85, 72, 57, 40, 15];
 
 export function Today({ items, reload }: { items: Item[]; reload: () => Promise<void> }) {
   const [data, setData] = useState<TodayData | null>(null);
@@ -59,7 +57,7 @@ export function Today({ items, reload }: { items: Item[]; reload: () => Promise<
 
   return (
     <>
-      <header className="row"><h1>Today</h1><a href="#/mirror">Mirror</a></header>
+      <header className="row"><h1>Today</h1><span><a href="#/pack">Pack</a> &nbsp; <a href="#/mirror">Mirror</a></span></header>
       {weather
         ? <p className="weather"><strong>{weather.now}°</strong> {weather.summary} <span className="muted">High {weather.high}°, low {weather.low}°{weather.wet ? ", wet at times" : ""}</span></p>
         : (
