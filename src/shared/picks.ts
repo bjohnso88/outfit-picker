@@ -44,8 +44,8 @@ export interface WearUndo {
   wear_id: number;
   /** Ids can be reused after a delete, so this confirms it's the same log entry. */
   created_at: string;
-  /** Laundry state from just before. */
-  before: { id: number; dirty: number; wears_since: number }[];
+  /** Laundry state from just before, and whether this wear left it dirty. */
+  before: { id: number; dirty: number; wears_since: number; dirtied: number }[];
 }
 
 export interface Today {
