@@ -1,3 +1,6 @@
+/** Why an outfit was turned down, and the button for it. */
+export const REJECT = { warm: "Too warm", cold: "Too cold", dressy: "Too dressy", casual: "Too casual", combo: "Don't like it together" } as const;
+
 /** Everything that can change the current outfit or the mirror. The phone sends these today; voice or gestures can send the same ones later. */
 export type Command =
   | { do: "next" }
@@ -5,6 +8,7 @@ export type Command =
   | { do: "lock"; item_id: number }
   | { do: "swap"; item_id: number }
   | { do: "wore" }
+  | { do: "reject"; why: keyof typeof REJECT }
   | { do: "screen"; on: boolean };
 
 /** What the mirror shows. This is all it can read. */

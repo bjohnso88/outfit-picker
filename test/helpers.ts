@@ -18,7 +18,7 @@ export function api(path: string, method = "GET", body?: unknown) {
 }
 
 export async function reset() {
-  await env.DB.batch(["wear_items", "wears", "items", "sessions", "ai_spend", "picks", "events", "subs", "settings", "pairings", "favorites"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
+  await env.DB.batch(["wear_items", "wears", "items", "sessions", "ai_spend", "picks", "events", "subs", "settings", "pairings", "favorites", "dislikes"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
   await env.DB.prepare("INSERT INTO settings (k, v) VALUES ('ai_cap_cents', '200')").run();
 }
 

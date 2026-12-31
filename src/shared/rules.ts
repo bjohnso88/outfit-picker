@@ -11,6 +11,8 @@ export interface PickContext {
   day: string;
   /** Item id to the last day it was worn. */
   lastWorn: Record<number, string>;
+  /** Looks the owner turned down for good, as lookKey. */
+  disliked?: string[];
 }
 
 export interface BuildResult {
@@ -30,6 +32,9 @@ const ORDER: ItemType[] = ["outerwear", "layer", "top", "bottom", "socks", "shoe
 
 /** Same five steps as an item's warmth: 1 hot days to 5 deep cold. */
 export const warmthFor = (temp: number) => (temp >= 80 ? 1 : temp >= 65 ? 2 : temp >= 50 ? 3 : temp >= 32 ? 4 : 5);
+
+/** A typical temperature for each step, warmest first. */
+export const TYPICAL = [85, 72, 57, 40, 15];
 
 const EVENT_FORMALITY: [RegExp, number][] = [
   [/\b(wedding|funeral|gala|black tie|formal)\b/i, 5],
@@ -170,13 +175,15 @@ export function buildOutfits(items: Item[], context: PickContext, lockedIds: num
   // On a mild day a warm top or a layer is enough; both is too much.
   const tooWarm = (outfit: Item[]) => t === 3 && outfit.some((i) => i.type === "layer" && !lockedIds.includes(i.id)) && outfit.some((i) => i.type === "top" && i.warmth! >= 3);
 
+  let disliked = false;
   const search = (lists: (Item | null)[][], stopAt: number) => {
     const out: { outfit: Item[]; score: number }[] = [];
     let steps = 0;
     const walk = (n: number, chosen: Item[]) => {
       if (out.length >= stopAt || ++steps > 60_000) return;
       if (n === lists.length) {
-        if (!tooWarm(chosen)) out.push({ outfit: chosen, score: outfitScore(chosen, ctx) });
+        if (ctx.disliked?.includes(lookKey(chosen))) disliked = true;
+        else if (!tooWarm(chosen)) out.push({ outfit: chosen, score: outfitScore(chosen, ctx) });
         return;
       }
       for (const next of lists[n]) {
@@ -196,7 +203,7 @@ export function buildOutfits(items: Item[], context: PickContext, lockedIds: num
   let found = search(cut, Infinity);
   // Only if the best few all clash with each other: look through everything for one that works.
   if (!found.length) found = search(slots, 20);
-  if (!found.length) return { outfits: [], missing: ["Your clean clothes that suit today clash in color or pattern. A plain piece in a neutral color would fix it."], notes };
+  if (!found.length) return { outfits: [], missing: [disliked ? "The only outfits left for today are ones you said don't go together." : "Your clean clothes that suit today clash in color or pattern. A plain piece in a neutral color would fix it."], notes };
 
   const unseen = found.filter((f) => !seen.includes(outfitKey(f.outfit)));
   if (unseen.length) found = unseen;
@@ -228,6 +235,8 @@ export const COMPLETE: ItemType[] = ["top", "bottom", "shoes"];
 
 /** The pieces that make a look. The coat and socks depend on the day. */
 export const lookIds = (outfit: Item[]) => outfit.filter((i) => i.type !== "outerwear" && i.type !== "socks").map((i) => i.id).sort((a, b) => a - b);
+
+export const lookKey = (outfit: Item[]) => JSON.stringify(lookIds(outfit));
 
 /** The best favorite for the day with a coat and socks added, or null. Not one whose top was worn this past week. */
 export function favoriteFor(items: Item[], ctx: PickContext, lockedIds: number[], favorites: number[][], seen: string[] = []): Item[] | null {

@@ -1,12 +1,12 @@
 // The daily pick: gathers weather, plans and laundry, lets the rules build outfits, then asks AI to rank them.
 import type { z } from "zod";
-import type { Command } from "../shared/commands";
+import type { Command, REJECT } from "../shared/commands";
 import { FORMALITY, type Item } from "../shared/items";
 import type { DayEvent, Option, Pick, Today } from "../shared/picks";
-import { buildOutfits, contextFor, explain, favoriteFor, formalityFor, lookIds, outfitKey, swapsFor, type PickContext } from "../shared/rules";
+import { buildOutfits, contextFor, explain, favoriteFor, formalityFor, lookIds, lookKey, outfitKey, swapsFor, TYPICAL, warmthFor, type PickContext } from "../shared/rules";
 import { rankOutfits } from "./ai";
 import { sendToAll } from "./push";
-import { allFavorites } from "./routes/favorites";
+import { allDislikes, allFavorites, dislike } from "./routes/favorites";
 import { allItems } from "./routes/items";
 import { logWear } from "./routes/wears";
 import type { pickSchema } from "./schema";
@@ -53,7 +53,8 @@ async function lastWorn(db: D1Database): Promise<Record<number, string>> {
   return Object.fromEntries(results.map((r) => [r.item_id, r.day]));
 }
 
-export async function makePick(env: Env, input: z.output<typeof pickSchema>): Promise<Today> {
+/** `retry` is another go at today's outfit. Its temp is already adjusted for running warm or cold. */
+export async function makePick(env: Env, input: z.output<typeof pickSchema>, retry?: { temp: number; keepOld: boolean }): Promise<Today> {
   const { settings, items, today } = await load(env);
   const conditions = input.weather ?? (today.weather && { temp: today.weather.feels, wet: today.weather.wet });
   if (!conditions) throw new PickError("There's no forecast right now. Choose the temperature to get a pick.");
@@ -62,18 +63,19 @@ export async function makePick(env: Env, input: z.output<typeof pickSchema>): Pr
 
   const base: PickContext = {
     // Someone who runs warm dresses as if it were warmer out.
-    temp: conditions.temp + settings.runs * RUNS_DEGREES, wet: conditions.wet,
-    formality: input.formality ?? today.formality, day: today.day, lastWorn: await lastWorn(env.DB),
+    temp: retry?.temp ?? conditions.temp + settings.runs * RUNS_DEGREES, wet: conditions.wet,
+    formality: input.formality ?? today.formality, day: today.day, lastWorn: await lastWorn(env.DB), disliked: await allDislikes(env.DB),
   };
   const ctx = input.formality ? base : contextFor(locked, base);
   const before = input.fresh ? today.pick?.seen ?? [] : [];
   const { outfits, missing, notes } = buildOutfits(items, ctx, input.locked, before);
+  if (retry?.keepOld && !outfits.length) throw new PickError(`Nothing else works. ${missing.join(" ")}`);
 
   const byRules = (list: Item[][]): Option[] => list.map((o) => ({ item_ids: o.map((i) => i.id), reason: explain(o, ctx) }));
   // Plans go to AI only as a dress level. Event titles stay in this app.
   const ranked = outfits.length ? await rankOutfits(env, {
     outfits, style: settings.style, locked: input.locked,
-    weather: `feels like ${Math.round(conditions.temp)}°F, ${conditions.wet ? "wet" : "dry"}`, plans: FORMALITY[ctx.formality - 1],
+    weather: `feels like ${Math.round(retry?.temp ?? conditions.temp)}°F, ${conditions.wet ? "wet" : "dry"}`, plans: FORMALITY[ctx.formality - 1],
   }) : null;
   const itemsOf = (o: Option) => o.item_ids.map((id) => items.find((i) => i.id === id)!);
   // A favorite that suits the day goes first, and the others make up the rest.
@@ -103,10 +105,37 @@ export async function runCommand(env: Env, command: Command): Promise<Today> {
     case "lock": return toggleLock(env, command.item_id);
     case "swap": return swap(env, command.item_id);
     case "wore": return wore(env);
+    case "reject": return reject(env, command.why);
     case "screen":
       await setSetting(env.DB, "mirror_on", command.on ? "1" : "0").run();
       return getToday(env);
   }
+}
+
+/** Turns down the current outfit and picks again, fixing what was wrong with it. */
+async function reject(env: Env, why: keyof typeof REJECT): Promise<Today> {
+  const { items, today, pick } = await current(env);
+  if (pick.worn) throw new PickError("That outfit is already logged as worn.");
+  const look = (o: Option) => lookKey(items.filter((i) => o.item_ids.includes(i.id)));
+  const again = { locked: pick.locked, fresh: true, weather: { temp: pick.temp, wet: pick.wet } };
+  if (why === "combo") {
+    const gone = look(pick.options[pick.index]);
+    await dislike(env.DB, gone);
+    pick.options = pick.options.filter((o) => look(o) !== gone);
+    if (!pick.options.length) return makePick(env, { ...again, formality: pick.formality }, { temp: pick.temp, keepOld: false });
+    pick.index %= pick.options.length;
+    pick.swapped = [];
+    await savePick(env.DB, today.day, pick);
+    return today;
+  }
+  if (why === "warm" || why === "cold") {
+    const temp = TYPICAL[warmthFor(pick.temp) - 1 + (why === "warm" ? -1 : 1)];
+    if (temp === undefined) throw new PickError(`These are already the ${why === "warm" ? "lightest" : "warmest"} clothes that suit your plans.`);
+    return makePick(env, { ...again, formality: pick.formality }, { temp, keepOld: true });
+  }
+  const formality = pick.formality + (why === "dressy" ? -1 : 1);
+  if (formality < 1 || formality > 5) throw new PickError(`This is already as ${why === "dressy" ? "casual" : "dressy"} as it gets.`);
+  return makePick(env, { ...again, formality }, { temp: pick.temp, keepOld: true });
 }
 
 /** Loads the current outfit, or explains why there isn't one to change. */

@@ -7,8 +7,9 @@ export function useFavorites() {
   const [favorites, setFavorites] = useState<Favorite[] | null>(null);
   const [error, setError] = useState("");
   const run = useCallback((action: Promise<Favorite[]>) => action.then((f) => { setFavorites(f); setError(""); }).catch((err: Error) => setError(err.message)), []);
-  useEffect(() => void run(api.favorites()), [run]);
-  return { favorites, error, run };
+  const refresh = useCallback(() => run(api.favorites()), [run]);
+  useEffect(() => void refresh(), [refresh]);
+  return { favorites, error, run, refresh };
 }
 
 /** Saves an outfit, or takes it off the list. Hidden for anything that isn't a whole outfit. */
