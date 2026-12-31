@@ -332,8 +332,46 @@ describe("not this one", () => {
     await pick({ locked: [c.polo.id], formality: 3 });
     const lighter = (await reject("warm")).body.pick!;
     expect(lighter).toMatchObject({ temp: 72, formality: 3, locked: [c.polo.id] });
+    // It lasts for the day, and the opposite answer takes it back.
+    expect((await pick({ locked: [c.polo.id], fresh: true, formality: 3 })).temp).toBe(72);
+    expect((await reject("cold")).body.pick!.temp).toBe(63);
+    await reject("warm");
     expect(lighter.options.every((o) => o.item_ids.includes(c.polo.id))).toBe(true);
     expect((await reject("dressy")).body.pick).toMatchObject({ temp: 72, formality: 2 });
+  });
+
+  it("changes the clothes, not just the label, when a piece is locked", async () => {
+    const [loafers, runners] = [await quiet({ type: "shoes", name: "Loafers", color: "black", warmth: 3, formality: 4 }), await quiet({ type: "shoes", name: "Runners", color: "grey", warmth: 3, formality: 1 })];
+    const shoes = async () => (await reject("dressy")).body.pick!.options.flatMap((o) => o.item_ids);
+    await pick({ locked: [c.polo.id], formality: 3 });
+    const casual = await shoes();
+    expect(casual).toContain(runners.id);
+    expect(casual).not.toContain(loafers.id);
+  });
+  async function quiet(fields: Parameters<typeof addItem>[0]) {
+    const ai = rank;
+    rank = () => aiReply();
+    const item = await addItem(fields);
+    rank = ai;
+    return item;
+  }
+
+  it("never hands back the outfit I just turned down", async () => {
+    await api("/api/items/dirty", "POST", { ids: [c.tee.id, c.jeans.id, c.boots.id] });
+    const before = await pick();
+    expect(before.options).toHaveLength(1);
+    expect(await reject("warm")).toMatchObject({ status: 409, body: { message: expect.stringContaining("Nothing else works") } });
+    expect((await today()).pick).toEqual(before);
+  });
+
+  it("doesn't swap back into a combination I turned down", async () => {
+    await pick({ locked: [c.jeans.id, c.boots.id] });
+    const [bad] = (await today()).pick!.options;
+    const top = bad.item_ids.find((id) => id === c.tee.id || id === c.polo.id)!;
+    const { body } = await reject("combo");
+    expect(ids(body.pick)).not.toContain(top);
+    const other = ids(body.pick).find((id) => id === c.tee.id || id === c.polo.id)!;
+    expect((await call("/command", { do: "swap", item_id: other })).status).toBe(409);
   });
 
   it("keeps the current outfit when nothing else would work", async () => {

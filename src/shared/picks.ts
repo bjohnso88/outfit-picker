@@ -41,6 +41,9 @@ export interface Pick {
   temp: number;
   wet: boolean;
   formality: number;
+  /** The temp before "Too warm" or "Too cold", and how many warmth steps those moved it. Lasts all day. */
+  base?: number;
+  shift?: number;
   /** Pieces already swapped away, so tapping Swap again keeps moving. */
   swapped: number[];
   /** Outfits already shown, so asking for new ones gives new ones. */

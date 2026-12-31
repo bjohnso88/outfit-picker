@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Item } from "../src/shared/items";
-import { buildOutfits, clashes, explain, favoriteFor, formalityFor, forPlans, lookKey, swapsFor, planTrip, type PickContext } from "../src/shared/rules";
+import { buildOutfits, clashes, contextFor, explain, favoriteFor, formalityFor, forPlans, lookKey, planTrip, swapsFor, type PickContext } from "../src/shared/rules";
 
 let nextId = 1;
 const item = (type: Item["type"], fields: Partial<Item> = {}): Item => ({
@@ -157,7 +157,7 @@ describe("locked items", () => {
     const suit = item("bottom", { color: "grey", formality: 5 });
     const shirt = item("top", { color: "white", formality: 5, warmth: 2 });
     const oxfords = item("shoes", { color: "black", formality: 5 });
-    const { outfits } = buildOutfits([suit, shirt, oxfords, ...Object.values(closet())], ctx({ formality: 2 }), [suit.id]);
+    const { outfits } = buildOutfits([suit, shirt, oxfords, ...Object.values(closet())], contextFor([suit], ctx({ formality: 2 })), [suit.id]);
     expect(outfits[0]).toEqual(expect.arrayContaining([suit, shirt, oxfords]));
   });
 
