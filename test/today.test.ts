@@ -134,6 +134,24 @@ describe("wear this for", () => {
     expect((await pick({ locked: [] })).locked).toEqual([]);
   });
 
+  it("leaves dressier plans in charge", async () => {
+    await api(`/api/items/${c.tee.id}`, "PUT", { ...c.tee, wear_for: "game" });
+    await call("/events", { title: "Interview", start: "09:00" });
+    await call("/events", { title: "Hockey game", start: "19:00" });
+    expect(await pick()).toMatchObject({ formality: 4, locked: [] });
+  });
+
+  it("stays cleared even if the day's outfits all fall through", async () => {
+    await meantForGames(c.polo);
+    await call("/events", { title: "Game", start: null });
+    await pick();
+    const { options } = await pick({ locked: [] });
+    await api("/api/items/dirty", "POST", { ids: [...new Set(options.flatMap((o) => o.item_ids))].filter((id) => id === c.sneakers.id || id === c.boots.id) });
+    expect((await today()).pick).toBeNull();
+    await api("/api/items/washed", "POST", { ids: [c.sneakers.id, c.boots.id] });
+    expect((await pick()).locked).toEqual([]);
+  });
+
   it("doesn't get in the way when nothing goes with it", async () => {
     const jersey = c.polo;
     await api(`/api/items/${jersey.id}`, "PUT", { ...jersey, color: "red", wear_for: "game" });
