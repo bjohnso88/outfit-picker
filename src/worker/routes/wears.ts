@@ -37,7 +37,7 @@ export async function logWear(db: D1Database, day: string, itemIds: number[]): P
   const [{ id: wear_id, created_at }] = logged.results;
   return {
     dirty_ids: counted.results.filter((r) => r.dirty).map((r) => r.id),
-    undo: { wear_id, created_at, before: washable.map(({ id, dirty, wears_since }) => ({ id, dirty, wears_since })) },
+    undo: { wear_id, created_at, before: washable.map(({ id, dirty, wears_since }) => ({ id, dirty, wears_since, dirtied: counted.results.find((r) => r.id === id)!.dirty })) },
   };
 }
 
@@ -45,7 +45,10 @@ export async function logWear(db: D1Database, day: string, itemIds: number[]): P
 export const undoWear = (db: D1Database, day: string, { wear_id, created_at, before }: WearUndo) => db.batch([
   db.prepare("UPDATE picks SET worn = 0 WHERE day = ?").bind(day),
   db.prepare("DELETE FROM wears WHERE id = ? AND created_at = ?").bind(wear_id, created_at),
-  ...before.map((b) => db.prepare("UPDATE items SET dirty = ?1, wears_since = ?2 WHERE id = ?3 AND wears_since = ?2 + 1").bind(b.dirty, b.wears_since, b.id)),
+  ...before.map((b) => db.prepare(
+    `UPDATE items SET dirty = ?1, wears_since = ?2 WHERE id = ?3 AND wears_since = ?2 + 1 AND dirty = ?4
+     AND NOT EXISTS (SELECT 1 FROM wear_items WHERE item_id = ?3 AND wear_id >= ?5)`,
+  ).bind(b.dirty, b.wears_since, b.id, b.dirtied, wear_id)),
 ]);
 
 wears.post("/", async (c) => {

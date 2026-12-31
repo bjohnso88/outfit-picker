@@ -269,6 +269,19 @@ describe("undo", () => {
     expect((await listItems()).filter((i) => i.dirty).map((i) => i.id)).toEqual([c.polo.id]);
   });
 
+  it("doesn't clean something that was marked dirty, or washed and worn again, since then", async () => {
+    for (const i of [c.jeans, c.chinos]) await api(`/api/items/${i.id}`, "PUT", { ...i, wash_every: 3 });
+    const outfit = ids(await pick());
+    await call("/command", { do: "wore" });
+    const bottom = outfit.find((id) => id === c.jeans.id || id === c.chinos.id)!;
+    const top = outfit.find((id) => id === c.tee.id || id === c.polo.id)!;
+    await api("/api/items/dirty", "POST", { ids: [bottom] });
+    await api("/api/items/washed", "POST", { ids: [top] });
+    await api("/api/wears", "POST", { worn_on: "2026-01-01", item_ids: [top] });
+    await call("/command", { do: "undo" });
+    expect((await listItems()).filter((i) => i.dirty).map((i) => i.id).sort()).toEqual([bottom, top].sort());
+  });
+
   it("keeps later laundry changes and other history", async () => {
     const outfit = ids(await pick());
     await call("/command", { do: "wore" });
