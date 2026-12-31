@@ -8,7 +8,7 @@ import { rankOutfits } from "./ai";
 import { sendToAll } from "./push";
 import { allFavorites } from "./routes/favorites";
 import { allItems } from "./routes/items";
-import { logWear } from "./routes/wears";
+import { logWear, undoWear } from "./routes/wears";
 import type { pickSchema } from "./schema";
 import { getSettings, localNow, setSetting } from "./settings";
 import { getWeather } from "./weather";
@@ -103,6 +103,7 @@ export async function runCommand(env: Env, command: Command): Promise<Today> {
     case "lock": return toggleLock(env, command.item_id);
     case "swap": return swap(env, command.item_id);
     case "wore": return wore(env);
+    case "undo": return undo(env);
     case "screen":
       await setSetting(env.DB, "mirror_on", command.on ? "1" : "0").run();
       return getToday(env);
@@ -166,13 +167,26 @@ async function wore(env: Env): Promise<Today> {
   const claimed = await env.DB.prepare("UPDATE picks SET worn = 1, json = ? WHERE day = ? AND worn = 0").bind(JSON.stringify({ ...pick, worn: undefined }), today.day).run();
   if (claimed.meta.changes) {
     try {
-      if (!(await logWear(env.DB, today.day, pick.options[pick.index].item_ids))) throw new PickError("One of those items isn't in your closet anymore.");
+      const logged = await logWear(env.DB, today.day, pick.options[pick.index].item_ids);
+      if (!logged) throw new PickError("One of those items isn't in your closet anymore.");
+      pick.undo = logged.undo;
     } catch (err) {
       await env.DB.prepare("UPDATE picks SET worn = 0 WHERE day = ?").bind(today.day).run();
       throw err;
     }
+    await savePick(env.DB, today.day, pick);
   }
   return { ...today, pick: { ...pick, worn: true } };
+}
+
+/** For a mistaken "Wore it". */
+async function undo(env: Env): Promise<Today> {
+  const { today, pick } = await current(env);
+  if (pick.worn) {
+    if (!pick.undo) throw new PickError("This one can't be undone here. Remove it from your history instead.");
+    await undoWear(env.DB, today.day, pick.undo);
+  }
+  return getToday(env);
 }
 
 const MORNING = "05:00";

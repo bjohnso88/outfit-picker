@@ -56,6 +56,7 @@ export const commandSchema = z.discriminatedUnion("do", [
   z.object({ do: z.literal("lock"), item_id: z.number().int() }),
   z.object({ do: z.literal("swap"), item_id: z.number().int() }),
   z.object({ do: z.literal("wore") }),
+  z.object({ do: z.literal("undo") }),
   z.object({ do: z.literal("screen"), on: z.boolean() }),
 ]) satisfies z.ZodType<Command>;
 

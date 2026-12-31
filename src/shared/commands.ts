@@ -5,6 +5,7 @@ export type Command =
   | { do: "lock"; item_id: number }
   | { do: "swap"; item_id: number }
   | { do: "wore" }
+  | { do: "undo" }
   | { do: "screen"; on: boolean };
 
 /** What the mirror shows. This is all it can read. */

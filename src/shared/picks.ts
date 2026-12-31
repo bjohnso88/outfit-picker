@@ -36,6 +36,16 @@ export interface Pick {
   swapped: number[];
   /** Outfits already shown, so asking for new ones gives new ones. */
   seen: string[];
+  /** What "Wore it" changed, so it can be put back. */
+  undo?: WearUndo;
+}
+
+export interface WearUndo {
+  wear_id: number;
+  /** Ids can be reused after a delete, so this confirms it's the same log entry. */
+  created_at: string;
+  /** Laundry state from just before. */
+  before: { id: number; dirty: number; wears_since: number }[];
 }
 
 export interface Today {

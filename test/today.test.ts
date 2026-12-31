@@ -221,6 +221,45 @@ describe("wore it", () => {
   });
 });
 
+describe("undo", () => {
+  const history = async () => (await api("/api/wears")).json<unknown[]>();
+  const state = async () => (await listItems()).map(({ id, dirty, wears_since }) => ({ id, dirty, wears_since }));
+
+  it("puts the history and laundry back, however many times it's tapped", async () => {
+    await pick();
+    const before = await state();
+    await call("/command", { do: "wore" });
+    expect(await state()).not.toEqual(before);
+    const taps = await Promise.all([call("/command", { do: "undo" }), call("/command", { do: "undo" })]);
+    for (const t of taps) expect(t.body.pick).toMatchObject({ worn: false });
+    expect(await state()).toEqual(before);
+    expect(await history()).toEqual([]);
+    expect((await call("/command", { do: "wore" })).body.pick!.worn).toBe(true);
+    expect(await history()).toHaveLength(1);
+  });
+
+  it("leaves a dirty piece I was already wearing dirty", async () => {
+    await api("/api/items/dirty", "POST", { ids: [c.polo.id] });
+    await pick({ locked: [c.polo.id] });
+    await call("/command", { do: "wore" });
+    await call("/command", { do: "undo" });
+    expect((await listItems()).filter((i) => i.dirty).map((i) => i.id)).toEqual([c.polo.id]);
+  });
+
+  it("keeps later laundry changes and other history", async () => {
+    const outfit = ids(await pick());
+    await call("/command", { do: "wore" });
+    const top = outfit.find((id) => id === c.tee.id || id === c.polo.id)!;
+    await api("/api/items/washed", "POST", { ids: [top] });
+    const [logged] = (await history()) as { id: number }[];
+    await api(`/api/wears/${logged.id}`, "DELETE");
+    await env.DB.prepare("INSERT INTO wears (id, worn_on, created_at) VALUES (?, '2026-01-01', '2026-01-01 00:00:00')").bind(logged.id).run();
+    await call("/command", { do: "undo" });
+    expect(await env.DB.prepare("SELECT count(*) AS n FROM wears").first("n")).toBe(1);
+    expect((await listItems()).find((i) => i.id === top)).toMatchObject({ dirty: false, wears_since: 0 });
+  });
+});
+
 describe("location", () => {
   it("is rounded before it's stored or sent anywhere", async () => {
     await today();

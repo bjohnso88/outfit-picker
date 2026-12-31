@@ -36,7 +36,7 @@ export function Remote({ items, reload }: { items: Item[]; reload: () => Promise
   const send = (command: Command) => run(async () => {
     setToday(await api.command(command));
     if (command.do === "screen") await refresh();
-    if (command.do === "wore") await reload();
+    if (command.do === "wore" || command.do === "undo") await reload();
   });
   const pair = (e: FormEvent) => {
     e.preventDefault();
@@ -71,7 +71,9 @@ export function Remote({ items, reload }: { items: Item[]; reload: () => Promise
           )}
           <div className="remote">
             <button className="primary" disabled={busy} onClick={() => send({ do: "next" })}>Next outfit</button>
-            <button disabled={busy || !option || pick?.worn} onClick={() => send({ do: "wore" })}>Wore it</button>
+            {pick?.worn && pick.undo
+              ? <button disabled={busy} onClick={() => send({ do: "undo" })}>Undo "Wore it"</button>
+              : <button disabled={busy || !option || pick?.worn} onClick={() => send({ do: "wore" })}>Wore it</button>}
             <button disabled={busy} onClick={() => send({ do: "screen", on: !mirrors.on })}>Turn screen {mirrors.on ? "off" : "on"}</button>
           </div>
           <h2>Paired mirrors</h2>
