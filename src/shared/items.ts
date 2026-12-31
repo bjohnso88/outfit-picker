@@ -98,4 +98,8 @@ export function laundryWarning(items: Item[]): string | null {
     return [`${clean || "no"} clean ${name}`];
   });
   return low.length ? `Laundry soon: ${low.join(", ")} left.` : null;
+/** True when every word typed starts a word in the item's name or details, so "nav pol" finds a navy polo. */
+export function matches(item: Item, search: string): boolean {
+  const words = [item.name, item.type, item.color, item.color2, item.pattern, item.fit].join(" ").toLowerCase().split(/[^\p{L}\p{N}]+/u);
+  return search.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).every((s) => words.some((w) => w.startsWith(s)));
 }

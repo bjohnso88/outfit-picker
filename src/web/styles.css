@@ -116,3 +116,4 @@ input, select, textarea { width: 100%; min-height: 44px; padding: 8px 12px; font
 .reject { margin-bottom: 14px; }
 .reject summary { min-height: 44px; line-height: 44px; font-weight: 600; cursor: pointer; }
 .reject .chips { flex-wrap: wrap; }
+.search { margin-bottom: 10px; }

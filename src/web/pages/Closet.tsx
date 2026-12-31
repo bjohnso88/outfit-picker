@@ -1,17 +1,18 @@
 import { useState } from "react";
-import { sortLaundry, TYPES, type Item, type ItemType } from "../../shared/items";
+import { matches, sortLaundry, TYPES, type Item, type ItemType } from "../../shared/items";
 import { api, localDate, photoUrl } from "../api";
 
 export function Closet({ items, drafts, reload }: { items: Item[]; drafts: number; reload: () => Promise<void> }) {
   const [type, setType] = useState<ItemType | null>(null);
   const [laundry, setLaundry] = useState<"clean" | "dirty" | null>(null);
+  const [search, setSearch] = useState("");
   const [picked, setPicked] = useState<number[] | null>(null); // null = not selecting
   const [date, setDate] = useState(localDate());
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
-  const shown = items.filter((i) => (!type || i.type === type) && (!laundry || i.dirty === (laundry === "dirty")));
+  const shown = items.filter((i) => (!type || i.type === type) && (!laundry || i.dirty === (laundry === "dirty")) && matches(i, search));
   const toggle = (id: number) => setPicked((p) => (p!.includes(id) ? p!.filter((x) => x !== id) : [...p!, id]));
 
   async function run(action: () => Promise<string>) {
@@ -84,6 +85,7 @@ export function Closet({ items, drafts, reload }: { items: Item[]; drafts: numbe
         <h1>Closet</h1>
         <button onClick={() => { setPicked(picked ? null : []); setDate(localDate()); setNotice(""); setError(""); }}>{picked ? "Cancel" : "Select"}</button>
       </header>
+      <input type="search" className="search" aria-label="Search your closet" placeholder="Search, like navy polo" autoCorrect="off" value={search} onChange={(e) => setSearch(e.target.value)} />
       <div className="chips" role="group" aria-label="Laundry">
         {chip("Clean", laundry === "clean", () => setLaundry(laundry === "clean" ? null : "clean"))}
         {chip("Needs washing", laundry === "dirty", () => setLaundry(laundry === "dirty" ? null : "dirty"))}
@@ -93,7 +95,7 @@ export function Closet({ items, drafts, reload }: { items: Item[]; drafts: numbe
       </div>
       {notice && <p className="notice" role="status">{notice}</p>}
       {error && !picked && <p className="error" role="alert">{error}</p>}
-      {!shown.length && <p className="muted">Nothing matches those filters.</p>}
+      {!shown.length && <p className="muted">Nothing matches.</p>}
       {laundry !== "dirty" ? grid(shown) : sortLaundry(shown).map((b) => (
         <section key={b.label} aria-label={b.label}>
           <header className="row bin">
