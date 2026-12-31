@@ -117,7 +117,7 @@ export function Settings({ onSignOut }: { onSignOut: () => void }) {
             }
           })}>{backup ?? "Make a backup"}</button>
         )}
-      <p><label className={restoring ? "button disabled" : "button plain"}>{restoring || "Load a backup"}
+      <p><label className={restoring ? "button plain disabled" : "button plain"}>{restoring || "Load a backup"}
         <input type="file" accept=".zip,application/zip" className="visually-hidden" disabled={!!restoring} onChange={(e) => {
           const file = e.target.files?.[0];
           e.target.value = "";

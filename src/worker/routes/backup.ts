@@ -37,13 +37,14 @@ backup.put("/photos/:key{[0-9a-f-]{36}\\.(?:jpg|png)}", async (c) => {
   return c.body(null, 204);
 });
 
-/** Loads the rest of a backup into an empty closet. All or nothing. */
+/** Loads the rest of a backup into an empty closet. All or nothing. With ?check, only says whether it would work. */
 backup.post("/", async (c) => {
   const parsed = backupSchema.safeParse(await c.req.json().catch(() => null));
   const place = parsed.data?.settings.place;
   if (!parsed.success || (place && !validTz(place.tz))) return c.json({ error: "invalid", message: "That backup can't be read. It may be from a different version of the app." }, 400);
   const { DB } = c.env;
   if (await DB.prepare("SELECT 1 FROM items LIMIT 1").first()) return c.json({ error: "not_empty", message: "A backup can only be loaded into an empty closet." }, 409);
+  if (c.req.query("check") !== undefined) return c.body(null, 204);
   const { items, wears, favorites, settings } = parsed.data;
   await DB.batch([
     // History can outlive its clothes. Clear it, so old entries can't clash with the ones coming in.

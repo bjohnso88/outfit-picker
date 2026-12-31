@@ -82,9 +82,13 @@ describe("loading a backup", () => {
     await addItem();
     const data = await make();
     expect((await load(data)).status).toBe(409);
+    expect((await api("/api/backup?check", "POST", data)).status).toBe(409);
     expect(await listItems()).toHaveLength(1);
     await reset();
     await signIn();
+    expect((await api("/api/backup?check", "POST", data)).status).toBe(204);
+    expect((await api("/api/backup?check", "POST", {})).status).toBe(400);
+    expect(await listItems()).toEqual([]);
     const orphan = { ...data, wears: [{ id: 1, worn_on: "2026-01-01", item_ids: [99999] }] };
     vi.spyOn(console, "error").mockImplementation(() => {});
     expect((await load(orphan)).status).toBe(500);

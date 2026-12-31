@@ -35,10 +35,11 @@ export async function saveFile(file: File) {
 
 /** Photos go up first and the closet last, so a dropped connection leaves the closet empty and it can be tried again. */
 export async function loadBackup(file: File, onProgress: (done: number, total: number) => void) {
-  if ((await api.items()).length) throw new Error("A backup can only be loaded into an empty closet, so it can't mix up what's already here.");
   const files = await readZip(file);
   const data = files.get("closet.json");
   if (!data) throw new Error("That isn't a backup from this app.");
+  // Before the photos, so a refused backup doesn't leave any behind.
+  await api.checkBackup(data);
   const photos = [...files].filter(([name]) => name.startsWith("photos/"));
   for (const [n, [name, photo]] of photos.entries()) {
     onProgress(n, photos.length);
