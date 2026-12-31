@@ -92,6 +92,14 @@ export async function makePick(env: Env, input: z.output<typeof pickSchema>): Pr
   return { ...today, pick: { ...pick, worn: false } };
 }
 
+/** For plans that arrive after the day's first pick, which happens at 5 am with a mirror. Leaves the outfit alone once it's been changed or worn. */
+export async function pickAgainForPlans(env: Env): Promise<void> {
+  const { pick, weather, day } = await getToday(env);
+  if (!pick || !weather || pick.worn || pick.index || pick.locked.length || pick.swapped.length || pick.seen.length > pick.options.length) return;
+  await env.DB.prepare("DELETE FROM picks WHERE day = ? AND worn = 0").bind(day).run();
+  await makePick(env, { locked: [], fresh: false });
+}
+
 /** The one way to change the current outfit, whether a tap, a voice or a gesture asked for it. */
 export async function runCommand(env: Env, command: Command): Promise<Today> {
   switch (command.do) {

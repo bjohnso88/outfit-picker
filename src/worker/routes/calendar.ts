@@ -4,6 +4,7 @@ import type { AppEnv } from "../env";
 import { mirrorHub } from "../mirror";
 import { calendarSchema } from "../schema";
 import { getSettings, localNow } from "../settings";
+import { pickAgainForPlans } from "../today";
 
 const YEAR = 365 * 86_400_000;
 
@@ -33,11 +34,16 @@ calendar.post("/", async (c) => {
   if (!parsed.success) return c.json({ error: "invalid", message: 'Send JSON with "events" as text, one event per line.' }, 400);
   const { day } = localNow((await getSettings(c.env.DB)).tz);
   const events = parseEvents(parsed.data.events);
+  const before = await c.env.DB.prepare("SELECT title FROM events WHERE day = ? AND imported = 1 ORDER BY id").bind(day).all<{ title: string }>();
+  const changed = before.results.map((e) => e.title).join("\n") !== events.map((e) => e.title).join("\n");
   await c.env.DB.batch([
     c.env.DB.prepare("DELETE FROM events WHERE day < ?1 OR (day = ?1 AND imported = 1)").bind(day),
     ...events.map((e) => c.env.DB.prepare("INSERT INTO events (day, start, title, imported) VALUES (?, ?, ?, 1)").bind(day, e.start, e.title)),
   ]);
-  c.executionCtx.waitUntil(mirrorHub(c.env).refresh());
+  c.executionCtx.waitUntil((async () => {
+    if (changed) await pickAgainForPlans(c.env).catch((err) => console.error("Pick after import failed:", err));
+    await mirrorHub(c.env).refresh();
+  })());
   return c.json({ added: events.length });
 });
 
