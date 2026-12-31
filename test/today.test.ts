@@ -257,6 +257,8 @@ describe("trip forecast", () => {
   it("refuses bad dates, and explains when there's no forecast", async () => {
     expect((await trip({ end: "2026-06-09" })).status).toBe(400);
     expect((await trip({ end: "2026-06-24" })).status).toBe(400);
+    weather = () => Response.json({ hourly: { time: ["2026-06-10T12:00"], apparent_temperature: [null], precipitation_probability: [null], weather_code: [null] } });
+    expect((await trip()).status).toBe(502);
     weather = () => new Response("{}", { status: 400 });
     expect(await trip()).toMatchObject({ status: 502, body: { message: expect.stringContaining("two weeks") } });
   });
