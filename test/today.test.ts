@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Item } from "../src/shared/items";
 import type { Today } from "../src/shared/picks";
-import { morningPush } from "../src/worker/today";
+import { morningPush, pickAgainForPlans } from "../src/worker/today";
 import { addItem, aiReply, api, listItems, mockNet, reset, signIn } from "./helpers";
 
 const PLACE = { name: "Testville", lat: 12.3456, lon: -65.4321, tz: "America/New_York" };
@@ -160,6 +160,21 @@ describe("wear this for", () => {
     const p = await pick();
     expect(p.locked).toEqual([]);
     expect(p.options.length).toBeGreaterThan(0);
+  });
+});
+
+describe("plans that arrive after the first pick", () => {
+  it("pick again, unless I've already changed the outfit", async () => {
+    const add = (title: string) => env.DB.prepare("INSERT INTO events (day, title, imported) VALUES (?, ?, 1)").bind(new Intl.DateTimeFormat("en-CA", { timeZone: PLACE.tz }).format(), title).run();
+    expect((await pick()).formality).toBe(2);
+    await add("Dinner");
+    await pickAgainForPlans(env);
+    expect((await today()).pick!.formality).toBe(3);
+    await call("/command", { do: "choose", index: 1 });
+    const mine = (await today()).pick;
+    await add("Interview");
+    await pickAgainForPlans(env);
+    expect((await today()).pick).toEqual(mine);
   });
 });
 

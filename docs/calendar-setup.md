@@ -28,6 +28,7 @@ Run it once by hand. The reply should look like `{"added":3}`, and the plans sho
 
 ## Good to know
 
+- If today's outfit was already picked and you haven't changed it, new plans pick it again.
 - Each run replaces the plans from the last run. Plans you type in yourself are left alone.
 - If you remove an imported plan in the app, the next run brings it back.
 - Events that start at midnight count as all day.
