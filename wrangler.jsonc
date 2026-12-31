@@ -14,7 +14,7 @@
   },
 
   "d1_databases": [
-    { "binding": "DB", "database_name": "outfit-picker", "migrations_dir": "migrations" }
+    { "binding": "DB", "database_name": "outfit-picker", "database_id": "3b34f7c3-2435-42ea-82a3-b26fc0693349", "migrations_dir": "migrations" }
   ],
   // Private bucket: photos are only served through /api/photos, behind the login.
   "r2_buckets": [
