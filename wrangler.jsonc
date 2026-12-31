@@ -34,6 +34,7 @@
   "preview_urls": false,
   "observability": { "enabled": true },
 
-  // Values live in Infisical, never in this repo.
+  // Values live in Infisical, never in this repo. GEMINI_API_KEY is optional, so it isn't listed;
+  // add it here to use it with local dev, which only loads the keys listed.
   "secrets": { "required": ["API_KEY", "ANTHROPIC_API_KEY", "VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY"] }
 }

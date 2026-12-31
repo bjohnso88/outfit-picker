@@ -4,7 +4,7 @@ import { buildOutfits, clashes, explain, formalityFor, swapsFor, type PickContex
 
 let nextId = 1;
 const item = (type: Item["type"], fields: Partial<Item> = {}): Item => ({
-  id: nextId++, photo_key: "x", draft: false, dirty: false, name: `${fields.color ?? "grey"} ${type}`, type, color: "grey", color2: null,
+  id: nextId++, photo_key: "x", original_key: "x", store_key: null, draft: false, dirty: false, name: `${fields.color ?? "grey"} ${type}`, type, color: "grey", color2: null,
   pattern: "solid", warmth: 3, formality: 2, fit: null, waterproof: false, wash_after: false, ...fields,
 });
 const ctx = (over: Partial<PickContext> = {}): PickContext => ({ temp: 55, wet: false, formality: 2, day: "2026-06-15", lastWorn: {}, ...over });

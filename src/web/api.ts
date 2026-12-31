@@ -37,6 +37,8 @@ export const api = {
   items: () => request<Item[]>("/items"),
   addPhoto: (photo: Blob) => request<{ item: Item; ai_message: string | null }>("/items", "POST", photo),
   saveItem: (id: number, fields: ItemFields) => request<Item>(`/items/${id}`, "PUT", fields),
+  makePicture: (id: number) => request<Item>(`/items/${id}/picture`, "POST"),
+  choosePicture: (id: number, key: string) => request<Item>(`/items/${id}/picture`, "PUT", { key }),
   deleteItem: (id: number) => request<void>(`/items/${id}`, "DELETE"),
   washed: (ids: number[]) => request<void>("/items/washed", "POST", { ids }),
   wears: () => request<Wear[]>("/wears"),
@@ -57,7 +59,7 @@ export const api = {
   removeEvent: (id: number) => request<Today>(`/today/events/${id}`, "DELETE"),
 };
 
-export const photoUrl = (item: Item) => `/api/photos/${item.photo_key}`;
+export const photoUrl = (item: Pick<Item, "photo_key">) => `/api/photos/${item.photo_key}`;
 
 /** Local calendar date (YYYY-MM-DD), not UTC: logging at 9 pm counts for today. */
 export function localDate(d = new Date()): string {

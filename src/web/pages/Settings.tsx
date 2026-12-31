@@ -93,7 +93,7 @@ export function Settings({ onSignOut }: { onSignOut: () => void }) {
         <label>Monthly limit, in dollars
           <input type="number" inputMode="decimal" min="0" max="100" step="0.01" required value={cap} onChange={(e) => setCap(e.target.value)} />
         </label>
-        <p className="muted">At the limit, the built-in rules pick your outfits and you fill in new clothes by hand. $0 turns AI off. The month resets at midnight UTC on the 1st.</p>
+        <p className="muted">At the limit, the built-in rules pick your outfits and you fill in new clothes by hand. Store-style pictures cost about 4 cents each. $0 turns AI off. The month resets at midnight UTC on the 1st.</p>
         <button className="primary">Save limit</button>
       </form>
 

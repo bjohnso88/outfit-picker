@@ -8,6 +8,7 @@ export function ItemEdit({ item, drafts, reload }: { item: Item; drafts: Item[];
   const [f, setF] = useState(item);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [making, setMaking] = useState(false);
   const set = <K extends keyof ItemFields>(k: K, v: ItemFields[K] | null) => setF((old) => ({ ...old, [k]: v }));
 
   async function run(action: () => Promise<unknown>, next: string) {
@@ -22,6 +23,20 @@ export function ItemEdit({ item, drafts, reload }: { item: Item; drafts: Item[];
       setBusy(false);
     }
   }
+
+  async function picture(action: () => Promise<unknown>) {
+    setMaking(true);
+    setError("");
+    try {
+      await action();
+      await reload();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setMaking(false);
+    }
+  }
+  const choices = [...new Set([item.original_key, item.photo_key, item.store_key])].filter((k) => k !== null);
 
   const nextDraft = drafts.find((d) => d.id !== item.id);
   const after = item.draft ? (nextDraft ? `/item/${nextDraft.id}` : "/closet") : "/closet";
@@ -56,7 +71,23 @@ export function ItemEdit({ item, drafts, reload }: { item: Item; drafts: Item[];
         <h1>{item.draft ? "Review" : "Edit item"}</h1>
         <a href={item.draft ? "#/add" : "#/closet"}>Back</a>
       </header>
-      <img className="photo" src={photoUrl(item)} alt="Photo of this item" />
+      {choices.length === 1 ? <img className="photo" src={photoUrl(item)} alt="Photo of this item" /> : (
+        <fieldset className="choices" disabled={making}>
+          <legend>Tap the picture to use</legend>
+          {choices.map((key) => {
+            const label = key === item.original_key ? "Your photo" : key === item.store_key ? "Store style" : "Earlier store style";
+            return (
+              <button key={key} type="button" aria-pressed={key === item.photo_key} onClick={() => picture(() => api.choosePicture(item.id, key))}>
+                <img src={photoUrl({ photo_key: key })} alt="" />{label}
+              </button>
+            );
+          })}
+        </fieldset>
+      )}
+      <button type="button" disabled={making} onClick={() => picture(() => api.makePicture(item.id))}>
+        {making ? "Working…" : item.store_key ? "Try the store style again" : "Make a store-style picture"}
+      </button>
+      <p className="muted">{item.store_key ? "Check logos and lettering, since AI can get them wrong. " : ""}Each try costs about 4 cents and sends your photo to Google.</p>
       <label>Name<input value={f.name} maxLength={80} required onChange={(e) => set("name", e.target.value)} /></label>
       <div className="fields">
         {select("type", "Type", TYPES)}

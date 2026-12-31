@@ -13,7 +13,7 @@ This repo is public. No real closet data, photos, or keys belong in it.
 | Path | What it is |
 | --- | --- |
 | `src/worker/` | Cloudflare Worker: login and API, on D1 (data) and a private R2 bucket (photos) |
-| `src/worker/ai.ts` | Every AI call, the model, its prices, and the monthly spending cap |
+| `src/worker/ai.ts` | Every AI call (Claude for details and ranking, Gemini for store-style pictures), the models, their prices, and the monthly spending cap |
 | `src/shared/items.ts` | Clothing fields and the "what gets dirty" rule |
 | `src/shared/rules.ts` | The picking rules. They work without AI, which only ranks and explains the results |
 | `src/worker/today.ts` | The daily pick: weather, plans, locking, swapping, and the morning notification |
@@ -42,4 +42,4 @@ Pushing to `main` updates the live site. The Cloudflare build command must be `n
 Apply new migrations with `npm run db:migrate:remote` before merging the code that needs them.
 `npm run deploy` releases from this machine and also sends the production keys from Infisical.
 
-If a change to `MODEL` in `src/worker/ai.ts` changes the price, update the prices next to it, or the cap will be wrong.
+If a change to `MODEL` or `PICTURE_MODEL` in `src/worker/ai.ts` changes the price, update the prices next to it, or the cap will be wrong.

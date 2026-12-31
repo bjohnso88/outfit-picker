@@ -31,10 +31,10 @@ app.route("/api/today", today);
 app.route("/api/settings", settings);
 app.route("/api/mirrors", mirrors);
 
-app.get("/api/photos/:key{[0-9a-f-]{36}\\.jpg}", async (c) => {
+app.get("/api/photos/:key{[0-9a-f-]{36}\\.(?:jpg|png)}", async (c) => {
   const photo = await c.env.PHOTOS.get(c.req.param("key"));
   if (!photo) return c.json({ error: "not_found" }, 404);
-  return c.body(photo.body, 200, { "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff" });
+  return c.body(photo.body, 200, { "Content-Type": photo.httpMetadata?.contentType ?? "image/jpeg", "Cache-Control": "private, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff" });
 });
 
 app.all("/api/*", (c) => c.json({ error: "not_found" }, 404));
